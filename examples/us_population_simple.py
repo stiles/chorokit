@@ -8,9 +8,9 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from chorokit import plot_choropleth, LegendConfig, LayoutConfig
+from chorokit import plot_us_choropleth, LegendConfig, LayoutConfig
 
-from _common import OUT, RAW, conus, fetch, state_geometries
+from _common import OUT, RAW, fetch, state_geometries
 
 POPULATION_URL = (
     "https://www2.census.gov/programs-surveys/decennial/2020/"
@@ -24,7 +24,7 @@ def load_population() -> gpd.GeoDataFrame:
     # Use residents, not apportionment population (which includes some people
     # living overseas). The source contains many decades and national totals.
     population = table.loc[table["Year"].eq(2020), ["Name", "Resident Population"]]
-    states = conus(state_geometries())
+    states = state_geometries()
     joined = states.merge(
         population, left_on="name", right_on="Name", how="left", validate="one_to_one",
     )
@@ -48,11 +48,14 @@ def main() -> None:
     )
     layout = LayoutConfig(
         title="2020 U.S. state population",
-        subtitle="Resident population on April 1, 2020; contiguous states and D.C.",
+        subtitle="50 states and D.C., April 1, 2020; Alaska and Hawaii repositioned",
         source="Source: U.S. Census Bureau, 2020 Census",
         width=12.0,
     )
-    fig, _ = plot_choropleth(gdf, value="pop_millions", legend=legend, layout=layout)
+    fig, _ = plot_us_choropleth(
+        gdf, value="pop_millions", legend=legend, layout=layout,
+        edgecolor="#b8c4b8", linewidth=0.3,
+    )
     OUT.mkdir(parents=True, exist_ok=True)
     output = OUT / "us_population_simple.png"
     fig.savefig(output, dpi=300)

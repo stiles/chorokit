@@ -1,7 +1,7 @@
 """US county demographic choropleths from Esri generation/demo attributes.
 
 Downloads (and caches) usa_counties_demos_generations.geojson on first run,
-then draws CONUS maps using 2018 estimates for generation shares, median
+then draws 50-state maps using 2018 estimates for generation shares, median
 household income and population density. See README.md for source metadata.
 
 Usage:
@@ -17,12 +17,11 @@ import geopandas as gpd
 import matplotlib.pyplot as plt
 import numpy as np
 
-from chorokit import Overlay, LayoutConfig, LegendConfig, plot_choropleth
-from chorokit.projection import Projection
+from chorokit import Overlay, LayoutConfig, LegendConfig, plot_us_choropleth
 from chorokit.style import Theme
 from chorokit.classify import compute_breaks, generate_boundary_labels
 
-from _common import DEMOS_SHA256, DEMOS_URL, OUT, RAW, conus, fetch, state_geometries
+from _common import DEMOS_SHA256, DEMOS_URL, OUT, RAW, fetch, state_geometries
 
 SOURCE = "Source: Esri Updated Demographics, 2018 estimates"
 THEME = Theme(title_fontsize=17)
@@ -89,11 +88,10 @@ def load_demos() -> gpd.GeoDataFrame:
 
 
 def draw_layer(name: str, spec: dict, counties: gpd.GeoDataFrame, states: gpd.GeoDataFrame) -> None:
-    geo = conus(counties)
-    overlay = Overlay(gdf=conus(states), edgecolor="#666666", linewidth=0.4)
+    overlay = Overlay(gdf=states, edgecolor="#666666", linewidth=0.4)
 
     breaks = compute_breaks(
-        geo[spec["column"]], scheme="natural", k=spec["k"],
+        counties[spec["column"]], scheme="natural", k=spec["k"],
         log=spec["log"], round_breaks=spec.get("round_breaks", True),
     )
     labels = generate_boundary_labels(
@@ -124,12 +122,10 @@ def draw_layer(name: str, spec: dict, counties: gpd.GeoDataFrame, states: gpd.Ge
         width=11.0,
         theme=THEME,
         margins=(0.55, 0.35, 0.35, 0.45),
-        projection=Projection.us_albers(),
-        auto_project=False,
     )
 
-    fig, _ = plot_choropleth(
-        geo,
+    fig, _ = plot_us_choropleth(
+        counties,
         value=spec["column"],
         cmap=spec["cmap"],
         edgecolor="#ffffff",
@@ -137,8 +133,6 @@ def draw_layer(name: str, spec: dict, counties: gpd.GeoDataFrame, states: gpd.Ge
         legend=legend,
         layout=layout,
         overlays=[overlay],
-        auto_project_data=False,
-        projection=Projection.us_albers(),
     )
 
     OUT.mkdir(parents=True, exist_ok=True)

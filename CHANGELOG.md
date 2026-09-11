@@ -7,9 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `plot_us_choropleth()` for national state or county maps with Alaska and
+  Hawaii scaled and repositioned in one composite map with one classification
+  and legend
+- General-purpose `Inset` panels for `plot_choropleth()`
+- CLI `--us-composite FIPS_COLUMN` support (`--us-insets` remains an alias)
+- A 50-state population example using official 2020 Census resident counts
+- County demographic examples updated to include Alaska and Hawaii
+
 ### Planned for v0.3.0 - Real maps, features they force
-- Publishable example gallery (national US with AK/HI, metro, optional non-US)
-- US Alaska/Hawaii insets
+- Publishable example gallery (metro and optional non-US examples remain)
 - SVG and clean PDF output
 - Linux-stable visual baselines for CI
 - README visual gallery (full docs site waits for 0.4)

@@ -39,13 +39,13 @@ run from the repository root after the installation step above.
 | [Farmland share, 2022](visuals/ag_farmland_share.png) | Rounded percentage breaks and state overlays | [Agriculture](ag_census_maps.py) | `python examples/ag_census_maps.py --only farmland_share` |
 | [Election margin, 2024](visuals/election_2024_margin.png) | Diverging colors with fixed breaks around zero | [Election margin](election_2024_margin.py) | `python examples/election_2024_margin.py` |
 | [LA demographics, 2020](visuals/lacounty_demographics_map_pc_nh_asn.png) | Detailed regional geography and explicit breaks | [LA County](la_county_map.py) | `python examples/la_county_map.py` |
-| [Gen Z share, 2018](visuals/demos_gen_z_share.png) | Natural breaks with rounded percentage labels | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only gen_z_share` |
+| [Gen Z share, 2018](visuals/demos_gen_z_share.png) | A 50-state county map with rounded percentage labels | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only gen_z_share` |
 | [Cattle sold, 2022](visuals/ag_cattle_sold.png) | Log classification and compact count labels | [Agriculture](ag_census_maps.py) | `python examples/ag_census_maps.py --only cattle_sold` |
 | [Poultry sold, 2022](visuals/ag_poultry_sold.png) | Counts spanning orders of magnitude and missing data | [Agriculture](ag_census_maps.py) | `python examples/ag_census_maps.py --only poultry_sold` |
 | [Median household income, 2018](visuals/demos_median_income.png) | Dollar labels on rounded class boundaries | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only median_income` |
 | [Population density, 2018](visuals/demos_population_density.png) | Log classification for a skewed distribution | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only population_density` |
 | [Millennial share, 2018](visuals/demos_millennial_share.png) | Generation shares with a sequential palette | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only millennial_share` |
-| [State population, 2020](visuals/us_population_simple.png) | Census counts joined to boundaries and a discrete ColorBrewer palette | [State population](us_population_simple.py) | `python examples/us_population_simple.py` |
+| [State population, 2020](visuals/us_population_simple.png) | A composite national map with Alaska and Hawaii | [State population](us_population_simple.py) | `python examples/us_population_simple.py` |
 
 ## Data sources and definitions
 
@@ -84,6 +84,8 @@ identifies the year, units and cohort definitions in its field aliases:
 
 Shares are rounded to one decimal place before classification. Maps use natural
 breaks with rounded interior boundaries; density is classified in log space.
+All four maps include the 50 states, with Alaska and Hawaii scaled and placed
+beneath the Southwest in the same map.
 The cohort definitions are Esri's and can differ from those used by other sources.
 
 Verification on September 10, 2026: all five mapped source fields matched for
@@ -107,8 +109,10 @@ to `raw/census_apportionment_1910_2020.csv`, selects `Year == 2020`, and joins
 `Resident Population` to state boundaries by name. See the [Census release documentation](https://www.census.gov/data/tables/2020/dec/2020-apportionment-data.html).
 
 These are April 1, 2020 resident counts, not the apportionment population that
-includes certain overseas residents. The map shows contiguous states and D.C.
-and expresses counts in millions. Population attributes in the boundary file
+includes certain overseas residents. The map shows all 50 states and D.C.;
+Alaska and Hawaii are projected locally, scaled to familiar atlas proportions,
+and repositioned beneath the Southwest. All states share one classification.
+Counts are expressed in millions. Population attributes in the boundary file
 are deliberately discarded; they are not the 2020 Census counts.
 
 ### LA County demographics and Census of Agriculture
@@ -131,7 +135,11 @@ are deliberately discarded; they are not the 2020 Census counts.
 
 These hosted boundary exports are cached, but are not version-pinned. Retain
 the cache if you need the same geometry for a later render. National examples
-exclude Alaska, Hawaii and Puerto Rico and use CONUS Albers (EPSG:5070).
+use CONUS Albers (EPSG:5070) for the lower 48 and D.C. The state-population map
+also uses Alaska Albers (EPSG:3338) and a local equal-area projection for Hawaii.
+The agriculture data has Hawaii but no Alaska records, so those examples remain
+lower-48 maps. The election snapshot has neither and also remains lower-48.
+Puerto Rico is outside the current U.S. composite helper and is excluded explicitly.
 
 ## Visual development matrix
 

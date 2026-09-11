@@ -6,6 +6,7 @@ from typing import List, Optional, Sequence, Tuple, Literal, Union
 import geopandas as gpd
 import matplotlib
 import matplotlib.pyplot as plt
+import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.colors import BoundaryNorm, Normalize
@@ -32,6 +33,21 @@ class Overlay:
     linewidth: float = 0.4
     facecolor: str = "none"
     zorder: int = 3
+
+
+@dataclass
+class Inset:
+    """A separately projected panel sharing the main map's colors and legend.
+
+    ``rect`` is (left, bottom, width, height) relative to the main map rectangle.
+    Leave space below it for an optional label. Insets use independent scales.
+    """
+
+    gdf: gpd.GeoDataFrame
+    rect: Tuple[float, float, float, float]
+    projection: Union[int, str, CRS]
+    label: Optional[str] = None
+    overlays: Sequence[Overlay] = ()
 
 
 @dataclass
@@ -105,6 +121,7 @@ def plot_choropleth(
     subtitle: Optional[str] = None,
     source: Optional[str] = None,
     credit: Optional[str] = None,
+    insets: Optional[Sequence[Inset]] = None,
 ) -> Tuple[Figure, Axes]:
     """End-to-end choropleth with clean defaults for projection, legend and layout.
 
@@ -112,7 +129,8 @@ def plot_choropleth(
     text and legend bands, so spacing is identical for any geography.
 
     Pass ``overlays`` (e.g. state boundaries) to draw outline layers on top
-    of the filled polygons.
+    of the filled polygons. ``insets`` share classification, normalization and
+    missing-data styling with the main map, while using their own projections.
     """
     legend = legend or LegendConfig()
     layout = layout or LayoutConfig()
@@ -135,6 +153,20 @@ def plot_choropleth(
 
     target_crs = gdf_plot.crs
 
+    inset_data = []
+    for inset in insets or ():
+        x, y, w, h = inset.rect
+        if not (0 <= x < 1 and 0 <= y < 1 and w > 0 and h > 0 and x + w <= 1 and y + h <= 1):
+            raise ValueError("Inset rectangles must fit within the main map rectangle")
+        if inset.gdf.empty:
+            continue
+        inset_data.append((inset, inset.gdf.to_crs(inset.projection)))
+    # Concatenate values only: geometries remain in each panel's native CRS.
+    values = (
+        pd.concat([gdf_plot[value]] + [data[value] for _, data in inset_data], ignore_index=True)
+        if inset_data else gdf_plot[value]
+    )
+
     colormap = matplotlib.colormaps[cmap]
 
     norm: Union[BoundaryNorm, Normalize, None] = None
@@ -151,7 +183,7 @@ def plot_choropleth(
             if legend.scheme:
                 k_classes = palette_n or legend.k
                 breaks_to_use = compute_breaks(
-                    gdf_plot[value],
+                    values,
                     scheme=legend.scheme,
                     k=k_classes,
                     log=legend.log,
@@ -159,7 +191,7 @@ def plot_choropleth(
                 )
             elif palette_n is not None:
                 breaks_to_use = compute_breaks(
-                    gdf_plot[value],
+                    values,
                     scheme="equal",
                     k=palette_n,
                     log=legend.log,
@@ -186,11 +218,24 @@ def plot_choropleth(
     elif legend.kind == "continuous" and legend.vmin is not None and legend.vmax is not None:
         norm = Normalize(vmin=legend.vmin, vmax=legend.vmax)
 
+    if inset_data and norm is None:
+        # GeoPandas would otherwise normalize each panel independently when
+        # no explicit breaks or continuous limits were supplied.
+        finite_values = values.dropna()
+        norm = Normalize(
+            vmin=legend.vmin if legend.kind == "continuous" and legend.vmin is not None else (
+                finite_values.min() if not finite_values.empty else 0
+            ),
+            vmax=legend.vmax if legend.kind == "continuous" and legend.vmax is not None else (
+                finite_values.max() if not finite_values.empty else 1
+            ),
+        )
+
     has_legend = (
         (legend.kind == "binned" and bool(breaks_to_use))
         or (legend.kind == "continuous" and legend.vmin is not None and legend.vmax is not None)
     )
-    has_missing = bool(gdf_plot[value].isna().any())
+    has_missing = bool(values.isna().any())
     if legend.show_missing == "auto":
         draw_missing = has_missing and has_legend
     else:
@@ -256,6 +301,32 @@ def plot_choropleth(
                 edgecolor=overlay.edgecolor,
                 linewidth=overlay.linewidth,
                 zorder=overlay.zorder,
+            )
+
+    for inset, data in inset_data:
+        mx, my, mw, mh = computed.map_rect
+        x, y, w, h = inset.rect
+        iax = fig.add_axes((mx + x * mw, my + y * mh, w * mw, h * mh), label=inset.label)
+        iax.set_facecolor("none")
+        iax.set_axis_off()
+        iax.margins(0.02)
+        data.plot(ax=iax, **plot_kwargs)
+        iax.set_aspect("equal")
+        # Outlines should not change the inset viewport.
+        xlim, ylim = iax.get_xlim(), iax.get_ylim()
+        for overlay in inset.overlays:
+            ogdf = overlay.gdf.to_crs(data.crs)
+            if not ogdf.empty:
+                ogdf.plot(
+                    ax=iax, facecolor=overlay.facecolor, edgecolor=overlay.edgecolor,
+                    linewidth=overlay.linewidth, zorder=overlay.zorder,
+                )
+        iax.set_xlim(xlim)
+        iax.set_ylim(ylim)
+        if inset.label:
+            iax.text(
+                0.5, -0.04, inset.label, transform=iax.transAxes, ha="center", va="top",
+                fontsize=layout.theme.source_fontsize, color=layout.theme.quiet_color,
             )
 
     if computed.legend_rect is not None:

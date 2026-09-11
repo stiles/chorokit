@@ -5,6 +5,7 @@ import argparse
 import geopandas as gpd
 
 from .api import plot_choropleth, LayoutConfig, LegendConfig
+from .us import plot_us_choropleth
 
 
 def main() -> None:
@@ -48,6 +49,10 @@ def main() -> None:
     p.add_argument("--no-auto-project", action="store_true", help="Do not auto-project data")
     p.add_argument("--projection", help="Target CRS (EPSG code like 5070 or proj string)", default=None)
     p.add_argument(
+        "--us-composite", "--us-insets", dest="us_composite", metavar="FIPS_COLUMN",
+        help="Reposition Alaska/Hawaii using a state or county FIPS column (50 states and DC only)",
+    )
+    p.add_argument(
         "--width",
         type=float,
         default=10.0,
@@ -55,6 +60,8 @@ def main() -> None:
     )
 
     args = p.parse_args()
+    if args.us_composite and (args.projection is not None or args.no_auto_project):
+        p.error("--us-composite sets regional projections; omit --projection and --no-auto-project")
 
     gdf = gpd.read_file(args.geo)
 
@@ -102,14 +109,20 @@ def main() -> None:
         width=args.width,
     )
 
-    fig, _ = plot_choropleth(
+    plot = plot_us_choropleth if args.us_composite else plot_choropleth
+    projection_options = (
+        {"fips": args.us_composite} if args.us_composite else {
+            "auto_project_data": not args.no_auto_project,
+            "projection": int(args.projection) if args.projection and args.projection.isdigit() else args.projection,
+        }
+    )
+    fig, _ = plot(
         gdf,
         value=args.value,
         cmap=args.cmap,
         legend=legend,
         layout=layout,
-        auto_project_data=not args.no_auto_project,
-        projection=(int(args.projection) if args.projection and args.projection.isdigit() else args.projection),
+        **projection_options,
     )
 
     if args.output:

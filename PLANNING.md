@@ -67,13 +67,13 @@ Goal: more publishable examples, and only the product features those maps need.
 Docs stay thin (README gallery); a full docs site waits for 0.4.
 
 ### Example gallery
-- National US map that includes Alaska and Hawaii (not CONUS-only)
+- [x] National US map that includes Alaska and Hawaii
 - One metro or regional map beyond LA County
 - One non-US example if suitable data is handy
 - README becomes a short visual gallery of the best outputs
 
 ### Features pulled by those examples
-- US Alaska/Hawaii insets for national maps
+- [x] Composite U.S. maps with repositioned Alaska and Hawaii
 - SVG and clean PDF output (exact canvas, no tight-bbox surprises)
 - Quality fixes only when an example hits them (legend spacing, overlay edge cases, etc.)
 
@@ -95,7 +95,7 @@ Goal: make the package discoverable and easier for people who did not write it.
 ### Docs site
 - Gallery-driven docs with the 0.3 maps as the spine
 - ColorBrewer guide and CLI walkthroughs
-- Short tutorials for common jobs (county choropleth, national with insets, custom breaks)
+- Short tutorials for common jobs (county choropleth, composite national map, custom breaks)
 
 ### Smarter defaults
 - Auto-pick Jenks vs quantiles for skewed data

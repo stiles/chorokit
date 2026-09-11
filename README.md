@@ -35,13 +35,13 @@ geography, explicit class breaks and a layout that adapts to a tall map.
 
 ![Gen Z share of county population using Esri's 2018 estimates](examples/visuals/demos_gen_z_share.png)
 
-Gen Z as a share of county population, using Esri's 2018 estimates and its
-1999–2016 birth-year definition. Demonstrates natural breaks rounded for readable
-percentage labels and a sequential ColorBrewer palette.
+Gen Z as a share of county population across all 50 states, using Esri's 2018
+estimates and its 1999–2016 birth-year definition. Demonstrates natural breaks,
+readable percentage labels, and repositioned Alaska and Hawaii counties.
 [Example script](examples/county_demographics.py) · [Data and definitions](examples/README.md#county-demographics-2018-estimates)
 
 [Browse all 10 maps](examples/README.md#map-index), including cattle, poultry,
-income, population density, millennials and state population. The
+income, population density, millennials and the 50-state population map. The
 [example guide](examples/README.md) includes commands, data sources and cache behavior.
 
 ## Install
@@ -121,6 +121,26 @@ layout = LayoutConfig(projection="EPSG:3857")
 fig, ax = plot_choropleth(gdf, value="value_column", layout=layout)
 ```
 
+### Composite U.S. maps
+
+```python
+from chorokit import plot_us_choropleth
+
+fig, ax = plot_us_choropleth(
+    states,
+    value="population",
+    fips="state_fips",
+    legend=legend,
+    layout=layout,
+)
+```
+
+`plot_us_choropleth()` accepts state or county FIPS codes and creates one
+conventional national map. It draws the lower 48 and D.C. in Albers, projects
+Alaska and Hawaii locally, then scales and repositions them beneath the
+Southwest. Every state remains in the same axes and shares one classification
+and legend. The CLI equivalent is `--us-composite state_fips`.
+
 ### CLI with classification and top legend
 
 ```bash
@@ -184,6 +204,7 @@ fig, ax = plot_choropleth(gdf, value="pc_nh_asn", cmap="Reds", legend=legend, la
 
 - **Layout**: figure height comes from the map aspect plus fixed-size title, legend and source bands, so spacing is identical for wide, tall or square geographies
 - **Projection**: auto-projects geographic data. Local/regional extents use a suitable UTM zone; large CONUS extents use EPSG:5070. You can pass an explicit CRS via int, EPSG string or `pyproj.CRS`.
+- **Composite U.S. maps**: `plot_us_choropleth()` and `--us-composite` scale and reposition Alaska and Hawaii beneath the Southwest while preserving one national color scale
 - **Legend**: top or bottom placement (always horizontal); left or center align; binned or continuous; auto breaks via `scheme` and `k`; optional log classification and nice-round edges; interval or boundary labels with compact `k`/`M`/`%` formatting; automatic No-data swatch
 - **Overlays**: pass `Overlay` layers (state lines, etc.) drawn on top of the fill
 - **ColorBrewer palettes**: access to ColorBrewer 2.0 sequential, diverging and qualitative color schemes with discrete class counts
