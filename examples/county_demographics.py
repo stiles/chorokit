@@ -1,8 +1,8 @@
 """US county demographic choropleths from Esri generation/demo attributes.
 
 Downloads (and caches) usa_counties_demos_generations.geojson on first run,
-then draws CONUS maps for millennial share, median household income and
-population density.
+then draws CONUS maps using 2018 estimates for generation shares, median
+household income and population density. See README.md for source metadata.
 
 Usage:
     python examples/county_demographics.py
@@ -20,16 +20,18 @@ import numpy as np
 from chorokit import Overlay, LayoutConfig, LegendConfig, plot_choropleth
 from chorokit.projection import Projection
 from chorokit.style import Theme
+from chorokit.classify import compute_breaks, generate_boundary_labels
 
-from _common import DEMOS_URL, OUT, RAW, conus, fetch, state_geometries
+from _common import DEMOS_SHA256, DEMOS_URL, OUT, RAW, conus, fetch, state_geometries
 
-SOURCE = "Source: Esri Updated Demographics (generations / current year estimates)"
+SOURCE = "Source: Esri Updated Demographics, 2018 estimates"
 THEME = Theme(title_fontsize=17)
 
 LAYERS = {
     "millennial_share": {
         "column": "millennial_pct",
         "title": "Millennials as a share of county population",
+        "subtitle": "2018 estimates; millennials defined by Esri as people born 1981–1998",
         "cmap": "YlGnBu",
         "k": 5,
         "log": False,
@@ -40,6 +42,7 @@ LAYERS = {
     "gen_z_share": {
         "column": "gen_z_pct",
         "title": "Gen Z as a share of county population",
+        "subtitle": "2018 estimates; Gen Z defined by Esri as people born 1999–2016",
         "cmap": "YlGnBu",
         "k": 6,
         "log": False,
@@ -50,6 +53,8 @@ LAYERS = {
     "median_income": {
         "column": "MEDHINC_CY",
         "title": "Median household income by county",
+        "subtitle": "2018 estimates, in 2018 U.S. dollars",
+        "currency": True,
         "cmap": "YlGn",
         "k": 6,
         "log": False,
@@ -60,6 +65,7 @@ LAYERS = {
     "population_density": {
         "column": "POPDENS_CY",
         "title": "Population density by county, people per sq. mile",
+        "subtitle": "2018 population estimates",
         "cmap": "YlOrBr",
         "k": 6,
         "log": True,
@@ -71,7 +77,7 @@ LAYERS = {
 
 
 def load_demos() -> gpd.GeoDataFrame:
-    path = fetch(DEMOS_URL, RAW / "usa_counties_demos_generations.geojson")
+    path = fetch(DEMOS_URL, RAW / "usa_counties_demos_generations.geojson", sha256=DEMOS_SHA256)
     gdf = gpd.read_file(path)
     gdf = gdf.rename(columns={"ID": "fips", "NAME": "name", "ST_ABBREV": "st_abbrev"})
     gdf["fips"] = gdf["fips"].astype(str).str.zfill(5)
@@ -86,8 +92,20 @@ def draw_layer(name: str, spec: dict, counties: gpd.GeoDataFrame, states: gpd.Ge
     geo = conus(counties)
     overlay = Overlay(gdf=conus(states), edgecolor="#666666", linewidth=0.4)
 
+    breaks = compute_breaks(
+        geo[spec["column"]], scheme="natural", k=spec["k"],
+        log=spec["log"], round_breaks=spec.get("round_breaks", True),
+    )
+    labels = generate_boundary_labels(
+        breaks, compact=spec["compact"], percent=spec["percent"],
+    )
+    if spec.get("currency"):
+        labels = [f"${label}" for label in labels]
+
     legend = LegendConfig(
         kind="binned",
+        breaks=breaks,
+        labels=labels,
         scheme="natural",
         k=spec["k"],
         log=spec["log"],
@@ -101,6 +119,7 @@ def draw_layer(name: str, spec: dict, counties: gpd.GeoDataFrame, states: gpd.Ge
     )
     layout = LayoutConfig(
         title=spec["title"],
+        subtitle=spec["subtitle"],
         source=SOURCE,
         width=11.0,
         theme=THEME,

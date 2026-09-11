@@ -1,59 +1,63 @@
-"""Simple US State Population Demo with ColorBrewer palette.
+"""2020 Census resident population by state, with a ColorBrewer palette.
 
-Shows how to create a clean choropleth map using real Census data
-and ColorBrewer color schemes with just a few lines of code.
+Downloads public population counts and state boundaries on first run; no API
+key or manually prepared GeoJSON is needed. See README.md for data sources.
 """
 
-from pathlib import Path
 import geopandas as gpd
+import matplotlib.pyplot as plt
+import pandas as pd
 
 from chorokit import plot_choropleth, LegendConfig, LayoutConfig
 
+from _common import OUT, RAW, conus, fetch, state_geometries
 
-def main():
-    """Create a simple US population map with ColorBrewer Blues palette."""
+POPULATION_URL = (
+    "https://www2.census.gov/programs-surveys/decennial/2020/"
+    "data/apportionment/apportionment.csv"
+)
 
-    data_path = Path(__file__).parent / "data" / "us_states.geojson"
 
-    if not data_path.exists():
-        print(f"Data file not found: {data_path}")
-        print("Download with: ezesri fetch <census_layer_url> --format geojson --out us_states.geojson")
-        return
+def load_population() -> gpd.GeoDataFrame:
+    path = fetch(POPULATION_URL, RAW / "census_apportionment_1910_2020.csv")
+    table = pd.read_csv(path, thousands=",")
+    # Use residents, not apportionment population (which includes some people
+    # living overseas). The source contains many decades and national totals.
+    population = table.loc[table["Year"].eq(2020), ["Name", "Resident Population"]]
+    states = conus(state_geometries())
+    joined = states.merge(
+        population, left_on="name", right_on="Name", how="left", validate="one_to_one",
+    )
+    if joined["Resident Population"].isna().any():
+        missing = joined.loc[joined["Resident Population"].isna(), "name"].tolist()
+        raise ValueError(f"Missing 2020 Census counts for: {missing}")
+    joined["pop_millions"] = joined["Resident Population"] / 1_000_000
+    return joined
 
-    print("Loading US state population data...")
-    gdf = gpd.read_file(data_path)
-    gdf = gdf.query("STATE_ABBR != 'AK' and STATE_ABBR != 'HI'").copy()
 
+def main() -> None:
+    gdf = load_population()
     legend = LegendConfig(
         kind="binned",
         palette=("Greens", 7),
         scheme="natural",
+        round_breaks=True,
+        label_style="boundary",
         title="Population (millions)",
         location="top",
     )
-
     layout = LayoutConfig(
-        title="2020 US State Population",
-        subtitle="Census data with ColorBrewer greens palette",
+        title="2020 U.S. state population",
+        subtitle="Resident population on April 1, 2020; contiguous states and D.C.",
         source="Source: U.S. Census Bureau, 2020 Census",
         width=12.0,
     )
-
-    gdf["pop_millions"] = gdf["POPULATION"] / 1_000_000
-
-    fig, ax = plot_choropleth(
-        gdf,
-        value="pop_millions",
-        legend=legend,
-        layout=layout,
-        auto_project_data=True,
-    )
-
-    output_path = Path(__file__).parent / "visuals" / "us_population_simple.png"
-    output_path.parent.mkdir(exist_ok=True)
-    fig.savefig(output_path, dpi=300)
-
-    print(f"Map saved to {output_path}")
+    fig, _ = plot_choropleth(gdf, value="pop_millions", legend=legend, layout=layout)
+    OUT.mkdir(parents=True, exist_ok=True)
+    output = OUT / "us_population_simple.png"
+    fig.savefig(output, dpi=300)
+    plt.close(fig)
+    print(f"wrote {output}")
 
 
 if __name__ == "__main__":

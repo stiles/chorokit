@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import urllib.request
+from tempfile import NamedTemporaryFile
 from pathlib import Path
 
 import geopandas as gpd
@@ -16,18 +18,42 @@ OUT = HERE / "visuals"
 STATES_URL = "https://stilesdata.com/gis/usa_states_esri_simple.json"
 DEMOS_URL = "https://stilesdata.com/gis/usa_counties_demos_generations.geojson"
 
-# Local elections repo (optional; examples fall back to cached copies)
-ELECTIONS_REPO = Path(__file__).resolve().parents[2] / "presidential-elections"
+# This snapshot's values match Esri's 2018 Generations county layer.
+# Refuse a different vintage instead of silently labeling it as 2018.
+DEMOS_SHA256 = "12722c0a927b3e4c40ed2f9af91ec1a8fc990e583dacba2456267a76a33372b9"
 
 
-def fetch(url: str, dest: Path, *, user_agent: str = "chorokit-examples/0.2") -> Path:
-    if dest.exists() and dest.stat().st_size > 1000:
+def fetch(
+    url: str, dest: Path, *, user_agent: str = "chorokit-examples/0.2",
+    sha256: str | None = None,
+) -> Path:
+    def verify(data: bytes) -> None:
+        if not data:
+            raise ValueError(f"Empty example data: {url}")
+        if sha256 is not None and hashlib.sha256(data).hexdigest() != sha256:
+            raise ValueError(
+                f"Data snapshot mismatch for {dest}. Expected SHA-256 {sha256}. "
+                "See examples/README.md before replacing the dated gallery data."
+            )
+
+    if dest.exists() and dest.stat().st_size:
+        verify(dest.read_bytes())
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     print(f"downloading {url}")
     req = urllib.request.Request(url, headers={"User-Agent": user_agent})
     with urllib.request.urlopen(req, timeout=300) as resp:
-        dest.write_bytes(resp.read())
+        data = resp.read()
+    verify(data)
+    # A failed download must not leave a partial file that a later run reuses.
+    with NamedTemporaryFile(dir=dest.parent, delete=False) as tmp:
+        temporary = Path(tmp.name)
+        try:
+            tmp.write(data)
+            tmp.close()
+            temporary.replace(dest)
+        finally:
+            temporary.unlink(missing_ok=True)
     return dest
 
 

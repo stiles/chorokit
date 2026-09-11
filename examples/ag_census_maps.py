@@ -29,7 +29,7 @@ DATA = HERE / "data" / "ag"
 RAW = HERE / "data" / "raw"
 OUT = HERE / "visuals"
 
-COUNTIES_URL = "http://stilesdata.com/gis/usa_counties_esri_simple.json"
+COUNTIES_URL = "https://stilesdata.com/gis/usa_counties_esri_simple.json"
 STATES_URL = "https://stilesdata.com/gis/usa_states_esri_simple.json"
 
 SOURCE = "Source: US Census of Agriculture, 2022"

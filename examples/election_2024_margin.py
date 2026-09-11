@@ -1,7 +1,7 @@
 """2024 presidential election margin by county.
 
-Reads the pre-built GeoJSON from the presidential-elections repo when present,
-otherwise looks for a cached copy under examples/data/raw/. Draws a CONUS
+Downloads a pinned GeoJSON from the public presidential-elections repo and
+caches it under examples/data/raw/. Draws a CONUS
 choropleth with a diverging scale: blue for Democratic margins, red for
 Republican (no shared near-white bin across zero).
 
@@ -20,15 +20,22 @@ from chorokit import Overlay, LayoutConfig, LegendConfig, plot_choropleth
 from chorokit.projection import Projection
 from chorokit.style import Theme
 
-from _common import ELECTIONS_REPO, OUT, RAW, conus, state_geometries
+from _common import OUT, RAW, conus, fetch, state_geometries
 
-SOURCE = "Sources: MIT Election Data + Science Lab; Dave Leip's Atlas of U.S. Presidential Elections"
+SOURCE = "Source: Dave Leip's Atlas of U.S. Presidential Elections, via stiles/presidential-elections"
+ELECTION_URL = (
+    "https://raw.githubusercontent.com/stiles/presidential-elections/"
+    "8d64190559e65e6d75988431f45ed8500aab55f4/"
+    "data/geo/presidential_election_2024.geojson"
+)
 THEME = Theme(title_fontsize=17)
 
 # Signed margin (rep − dem) for classification. Legend shows absolute margins
 # so Dem (blue, left of 0) and Rep (red, right of 0) both read as positive.
-MARGIN_BREAKS = [-40, -30, -20, -10, -5, 0, 5, 10, 20, 30, 40]
-MARGIN_LABELS = ["40", "30", "20", "10", "5", "0", "5", "10", "20", "30", "40"]
+# Cover every possible margin; label the interior boundaries. The outer
+# categories include all leads of 30 points or more, including those over 40.
+MARGIN_BREAKS = [-100, -30, -20, -10, -5, 0, 5, 10, 20, 30, 100]
+MARGIN_LABELS = ["30", "20", "10", "5", "0", "5", "10", "20", "30"]
 
 # ColorBrewer RdBu ends, skipping the near-white center so close races still read
 # as blue (Dem) or red (Rep). Order: strong Dem → weak Dem → weak Rep → strong Rep.
@@ -60,19 +67,8 @@ def _register_margin_cmap() -> str:
 
 
 def load_election_2024() -> gpd.GeoDataFrame:
-    candidates = [
-        ELECTIONS_REPO / "data" / "geo" / "presidential_election_2024.geojson",
-        RAW / "presidential_election_2024.geojson",
-    ]
-    for path in candidates:
-        if path.exists():
-            print(f"loading {path}")
-            return gpd.read_file(path)
-    raise SystemExit(
-        "Missing 2024 election GeoJSON.\n"
-        f"  expected: {candidates[0]}\n"
-        f"  or cache: {candidates[1]}"
-    )
+    path = fetch(ELECTION_URL, RAW / "presidential_election_2024_8d641905.geojson")
+    return gpd.read_file(path)
 
 
 def main() -> None:
@@ -91,14 +87,14 @@ def main() -> None:
         breaks=MARGIN_BREAKS,
         labels=MARGIN_LABELS,
         label_style="boundary",
-        title="Democratic share   |   Republican share",
+        title="Democratic lead   |   Republican lead",
         align="left",
         location="top",
         show_missing=True,
     )
     layout = LayoutConfig(
         title="Presidential vote margin by county in 2024",
-        subtitle="Percentage share of the vote by party in contiguous United States",
+        subtitle="Margin in percentage points; darkest shades show leads of 30 points or more",
         source=SOURCE,
         width=11.0,
         theme=THEME,

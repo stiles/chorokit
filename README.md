@@ -167,9 +167,10 @@ breaks, compact/`%` legend labels, a left-aligned legend and a No-data swatch.
 python examples/election_2024_margin.py
 ```
 
-Uses the county GeoJSON from the sibling `presidential-elections` repo (or a
-cached copy under `examples/data/raw/`). Diverging `RdBu_r` scale with fixed
-symmetric breaks around zero.
+Downloads a version-pinned county GeoJSON from the public `stiles/presidential-elections`
+repository and caches it under `examples/data/raw/`. Blue indicates a Democratic
+lead and red a Republican lead, measured in percentage points. The darkest
+shades include all leads of 30 points or more.
 
 ![2024 presidential margin](examples/visuals/election_2024_margin.png)
 
@@ -180,11 +181,22 @@ python examples/county_demographics.py
 python examples/county_demographics.py --only gen_z_share
 ```
 
-Caches Esri updated-demographics counties from
-`https://stilesdata.com/gis/usa_counties_demos_generations.geojson` and draws
-Gen Z share, median household income and population density.
+Caches a verified **2018** Esri demographic snapshot and draws Gen Z share,
+millennial share, median household income and population density. Esri defines
+Gen Z as people born 1999–2016 and millennials as people born 1981–1998.
+Income labels use U.S. dollars; all four maps identify the estimate year.
 
 ![Gen Z share](examples/visuals/demos_gen_z_share.png)
+
+### Reproduce the gallery
+
+See [the example guide](examples/README.md) for commands, exact data sources,
+vintages and cache behavior for every example. The state-population example now
+downloads official 2020 Census resident counts and joins them to state boundaries:
+
+```bash
+python examples/us_population_simple.py
+```
 
 ## Features
 
