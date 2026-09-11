@@ -1,5 +1,7 @@
 # Reproduce the example gallery
 
+[Featured gallery](../README.md#gallery) · [Map index](#map-index) · [Data sources](#data-sources-and-definitions)
+
 From the repository root, install the package and run an example:
 
 ```bash
@@ -26,6 +28,24 @@ python examples/county_demographics.py --only gen_z_share
 
 The other agriculture choices are `cattle_sold` and `poultry_sold`; demographic
 choices also include `millennial_share`, `median_income` and `population_density`.
+
+## Map index
+
+Open a map to view the full image, or its script to see how it is made. Commands
+run from the repository root after the installation step above.
+
+| Map | What it demonstrates | Script | Run |
+| --- | --- | --- | --- |
+| [Farmland share, 2022](visuals/ag_farmland_share.png) | Rounded percentage breaks and state overlays | [Agriculture](ag_census_maps.py) | `python examples/ag_census_maps.py --only farmland_share` |
+| [Election margin, 2024](visuals/election_2024_margin.png) | Diverging colors with fixed breaks around zero | [Election margin](election_2024_margin.py) | `python examples/election_2024_margin.py` |
+| [LA demographics, 2020](visuals/lacounty_demographics_map_pc_nh_asn.png) | Detailed regional geography and explicit breaks | [LA County](la_county_map.py) | `python examples/la_county_map.py` |
+| [Gen Z share, 2018](visuals/demos_gen_z_share.png) | Natural breaks with rounded percentage labels | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only gen_z_share` |
+| [Cattle sold, 2022](visuals/ag_cattle_sold.png) | Log classification and compact count labels | [Agriculture](ag_census_maps.py) | `python examples/ag_census_maps.py --only cattle_sold` |
+| [Poultry sold, 2022](visuals/ag_poultry_sold.png) | Counts spanning orders of magnitude and missing data | [Agriculture](ag_census_maps.py) | `python examples/ag_census_maps.py --only poultry_sold` |
+| [Median household income, 2018](visuals/demos_median_income.png) | Dollar labels on rounded class boundaries | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only median_income` |
+| [Population density, 2018](visuals/demos_population_density.png) | Log classification for a skewed distribution | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only population_density` |
+| [Millennial share, 2018](visuals/demos_millennial_share.png) | Generation shares with a sequential palette | [County demographics](county_demographics.py) | `python examples/county_demographics.py --only millennial_share` |
+| [State population, 2020](visuals/us_population_simple.png) | Census counts joined to boundaries and a discrete ColorBrewer palette | [State population](us_population_simple.py) | `python examples/us_population_simple.py` |
 
 ## Data sources and definitions
 

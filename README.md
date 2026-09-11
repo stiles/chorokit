@@ -2,16 +2,47 @@
 
 A Python helper that creates clean choropleth maps with defaults for projection, layout, legend and other key configurations.
 
-## Core principles
+[Install](#install) · [Quick start](#quick-start) · [Configuration](#configuration) · [All examples and data sources](examples/README.md)
 
-- **Easy to use:** the common case works with one function call or CLI command
-- **Defaults first, flexibility when needed:** well-designed defaults that you can override with small configs; explicit beats auto
-- **Speed:** avoid unnecessary copies and Python loops; keep plotting fast for large GeoDataFrames
-- **Clean, production ready outputs:** consistent spacing, legible labels, subtle legend; high DPI and exact canvas size
-- **Predictable and reproducible:** deterministic classifications and colors when breaks are specified; versioned defaults
-- **Accessible and readable:** offer color-vision-safe palettes and readable tick labels
-- **Small surface area:** dataclasses capture configuration; CLI mirrors the Python API
-- **Composable design:** separate modules for projection, legend and layout so parts can be swapped later
+## Gallery
+
+### Farmland by county
+
+![Farmland as a share of county land area in 2022](examples/visuals/ag_farmland_share.png)
+
+Share of county land devoted to farming, 2022. Demonstrates a sequential palette,
+rounded percentage breaks, state boundary overlays and a left-aligned legend.
+[Example script](examples/ag_census_maps.py) · [Data and reproduction guide](examples/README.md#la-county-demographics-and-census-of-agriculture)
+
+### Presidential election margin
+
+![Democratic and Republican presidential vote margins by county in 2024](examples/visuals/election_2024_margin.png)
+
+Democratic and Republican leads in 2024, measured in percentage points.
+Demonstrates a diverging scale with fixed breaks around zero; the darkest shades
+include leads of 30 points or more.
+[Example script](examples/election_2024_margin.py) · [Data and definitions](examples/README.md#2024-election-margin)
+
+### Los Angeles County demographics
+
+![Non-Hispanic Asian share of population in Los Angeles County, 2020](examples/visuals/lacounty_demographics_map_pc_nh_asn.png)
+
+Non-Hispanic Asian share of the population, 2020. Demonstrates detailed regional
+geography, explicit class breaks and a layout that adapts to a tall map.
+[Example script](examples/la_county_map.py) · [Data and reproduction guide](examples/README.md#la-county-demographics-and-census-of-agriculture)
+
+### Gen Z by county
+
+![Gen Z share of county population using Esri's 2018 estimates](examples/visuals/demos_gen_z_share.png)
+
+Gen Z as a share of county population, using Esri's 2018 estimates and its
+1999–2016 birth-year definition. Demonstrates natural breaks rounded for readable
+percentage labels and a sequential ColorBrewer palette.
+[Example script](examples/county_demographics.py) · [Data and definitions](examples/README.md#county-demographics-2018-estimates)
+
+[Browse all 10 maps](examples/README.md#map-index), including cattle, poultry,
+income, population density, millennials and state population. The
+[example guide](examples/README.md) includes commands, data sources and cache behavior.
 
 ## Install
 
@@ -26,7 +57,7 @@ cd chorokit
 pip install -e ".[dev]"
 ```
 
-## Usage
+## Quick start
 
 ### Basic Python example
 
@@ -52,6 +83,8 @@ Figure height is derived from the map's aspect ratio and the text/legend bands, 
 ```bash
 chorokit data/states.geojson value_column --title "headline" --subtitle "subhead" --source "Source: dataset" -o out.png
 ```
+
+## Configuration
 
 ### Auto classification with top legend and projection
 
@@ -122,7 +155,7 @@ legend = LegendConfig(
 fig, ax = plot_choropleth(gdf, value="density", legend=legend)
 ```
 
-### Real-world example
+### Explicit breaks and labels
 
 ```python
 import geopandas as gpd
@@ -147,57 +180,6 @@ layout = LayoutConfig(
 fig, ax = plot_choropleth(gdf, value="pc_nh_asn", cmap="Reds", legend=legend, layout=layout)
 ```
 
-![Example choropleth map](examples/visuals/lacounty_demographics_map_pc_nh_asn.png)
-
-### Census of Agriculture (county overlays)
-
-```bash
-python examples/ag_census_maps.py
-```
-
-Joins tidy county CSVs to US boundaries (cached under `examples/data/raw/` on first
-run) and draws three CONUS maps that use state-boundary overlays, log + nice-round
-breaks, compact/`%` legend labels, a left-aligned legend and a No-data swatch.
-
-![Farmland share](examples/visuals/ag_farmland_share.png)
-
-### 2024 election margin
-
-```bash
-python examples/election_2024_margin.py
-```
-
-Downloads a version-pinned county GeoJSON from the public `stiles/presidential-elections`
-repository and caches it under `examples/data/raw/`. Blue indicates a Democratic
-lead and red a Republican lead, measured in percentage points. The darkest
-shades include all leads of 30 points or more.
-
-![2024 presidential margin](examples/visuals/election_2024_margin.png)
-
-### County demographics
-
-```bash
-python examples/county_demographics.py
-python examples/county_demographics.py --only gen_z_share
-```
-
-Caches a verified **2018** Esri demographic snapshot and draws Gen Z share,
-millennial share, median household income and population density. Esri defines
-Gen Z as people born 1999–2016 and millennials as people born 1981–1998.
-Income labels use U.S. dollars; all four maps identify the estimate year.
-
-![Gen Z share](examples/visuals/demos_gen_z_share.png)
-
-### Reproduce the gallery
-
-See [the example guide](examples/README.md) for commands, exact data sources,
-vintages and cache behavior for every example. The state-population example now
-downloads official 2020 Census resident counts and joins them to state boundaries:
-
-```bash
-python examples/us_population_simple.py
-```
-
 ## Features
 
 - **Layout**: figure height comes from the map aspect plus fixed-size title, legend and source bands, so spacing is identical for wide, tall or square geographies
@@ -209,6 +191,8 @@ python examples/us_population_simple.py
 - **CLI**: flags for projection, legend options and auto classification
 
 ## Development
+
+See [the project principles and roadmap](PLANNING.md) for design goals and priorities.
 
 ```bash
 pip install -e ".[dev]"
