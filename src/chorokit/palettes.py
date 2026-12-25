@@ -76,9 +76,9 @@ SEQUENTIAL_PALETTES = {
         4: ["#feedde", "#fdbe85", "#fd8d3c", "#d94701"],
         5: ["#feedde", "#fdbe85", "#fd8d3c", "#e6550d", "#a63603"],
         6: ["#feedde", "#fdd0a2", "#fdae6b", "#fd8d3c", "#e6550d", "#a63603"],
-        7: ["#feedde", "#fdd0a2", "#fdae6b", "#fd8d3c", "#f16913", "#d94701", "#8c2d04"],
-        8: ["#fff5eb", "#fee6ce", "#fdd0a2", "#fdae6b", "#fd8d3c", "#f16913", "#d94701", "#8c2d04"],
-        9: ["#fff5eb", "#fee6ce", "#fdd0a2", "#fdae6b", "#fd8d3c", "#f16913", "#d94701", "#a63603", "#7f2704"]
+        7: ["#feedde", "#fdd0a2", "#fdae6b", "#fd8d3c", "#f16913", "#d94801", "#8c2d04"],
+        8: ["#fff5eb", "#fee6ce", "#fdd0a2", "#fdae6b", "#fd8d3c", "#f16913", "#d94801", "#8c2d04"],
+        9: ["#fff5eb", "#fee6ce", "#fdd0a2", "#fdae6b", "#fd8d3c", "#f16913", "#d94801", "#a63603", "#7f2704"]
     },
     "OrRd": {
         3: ["#fee8c8", "#fdbb84", "#e34a33"],
@@ -90,31 +90,31 @@ SEQUENTIAL_PALETTES = {
         9: ["#fff7ec", "#fee8c8", "#fdd49e", "#fdbb84", "#fc8d59", "#ef6548", "#d7301f", "#b30000", "#7f0000"]
     },
     "PuBu": {
-        3: ["#ece2f0", "#a6bddb", "#1c9099"],
+        3: ["#ece7f2", "#a6bddb", "#2b8cbe"],
         4: ["#f1eef6", "#bdc9e1", "#74a9cf", "#0570b0"],
         5: ["#f1eef6", "#bdc9e1", "#74a9cf", "#2b8cbe", "#045a8d"],
         6: ["#f1eef6", "#d0d1e6", "#a6bddb", "#74a9cf", "#2b8cbe", "#045a8d"],
         7: ["#f1eef6", "#d0d1e6", "#a6bddb", "#74a9cf", "#3690c0", "#0570b0", "#034e7b"],
-        8: ["#fff7fb", "#ece2f0", "#d0d1e6", "#a6bddb", "#74a9cf", "#3690c0", "#0570b0", "#034e7b"],
-        9: ["#fff7fb", "#ece2f0", "#d0d1e6", "#a6bddb", "#74a9cf", "#3690c0", "#0570b0", "#045a8d", "#023858"]
+        8: ["#fff7fb", "#ece7f2", "#d0d1e6", "#a6bddb", "#74a9cf", "#3690c0", "#0570b0", "#034e7b"],
+        9: ["#fff7fb", "#ece7f2", "#d0d1e6", "#a6bddb", "#74a9cf", "#3690c0", "#0570b0", "#045a8d", "#023858"]
     },
     "PuBuGn": {
         3: ["#ece2f0", "#a6bddb", "#1c9099"],
-        4: ["#f1eef6", "#bdc9e1", "#74a9cf", "#0570b0"],
-        5: ["#f1eef6", "#bdc9e1", "#74a9cf", "#2b8cbe", "#045a8d"],
-        6: ["#f1eef6", "#d0d1e6", "#a6bddb", "#74a9cf", "#2b8cbe", "#045a8d"],
-        7: ["#f1eef6", "#d0d1e6", "#a6bddb", "#74a9cf", "#3690c0", "#0570b0", "#034e7b"],
-        8: ["#fff7fb", "#ece2f0", "#d0d1e6", "#a6bddb", "#74a9cf", "#3690c0", "#0570b0", "#034e7b"],
-        9: ["#fff7fb", "#ece2f0", "#d0d1e6", "#a6bddb", "#74a9cf", "#3690c0", "#0570b0", "#045a8d", "#023858"]
+        4: ["#f6eff7", "#bdc9e1", "#67a9cf", "#02818a"],
+        5: ["#f6eff7", "#bdc9e1", "#67a9cf", "#1c9099", "#016c59"],
+        6: ["#f6eff7", "#d0d1e6", "#a6bddb", "#67a9cf", "#1c9099", "#016c59"],
+        7: ["#f6eff7", "#d0d1e6", "#a6bddb", "#67a9cf", "#3690c0", "#02818a", "#016450"],
+        8: ["#fff7fb", "#ece2f0", "#d0d1e6", "#a6bddb", "#67a9cf", "#3690c0", "#02818a", "#016450"],
+        9: ["#fff7fb", "#ece2f0", "#d0d1e6", "#a6bddb", "#67a9cf", "#3690c0", "#02818a", "#016c59", "#014636"]
     },
     "PuRd": {
-        3: ["#e1edf8", "#fbb4b9", "#c51b8a"],
-        4: ["#f1eef6", "#d7b5d8", "#df65b0", "#980043"],
-        5: ["#f1eef6", "#d7b5d8", "#df65b0", "#c51b8a", "#67001f"],
-        6: ["#f1eef6", "#d4b9da", "#c994c7", "#df65b0", "#c51b8a", "#67001f"],
-        7: ["#f1eef6", "#d4b9da", "#c994c7", "#df65b0", "#dd1c77", "#980043", "#67001f"],
-        8: ["#f7f4f9", "#e7e1ef", "#d4b9da", "#c994c7", "#df65b0", "#dd1c77", "#980043", "#67001f"],
-        9: ["#f7f4f9", "#e7e1ef", "#d4b9da", "#c994c7", "#df65b0", "#dd1c77", "#980043", "#67001f", "#49006a"]
+        3: ["#e7e1ef", "#c994c7", "#dd1c77"],
+        4: ["#f1eef6", "#d7b5d8", "#df65b0", "#ce1256"],
+        5: ["#f1eef6", "#d7b5d8", "#df65b0", "#dd1c77", "#980043"],
+        6: ["#f1eef6", "#d4b9da", "#c994c7", "#df65b0", "#dd1c77", "#980043"],
+        7: ["#f1eef6", "#d4b9da", "#c994c7", "#df65b0", "#e7298a", "#ce1256", "#91003f"],
+        8: ["#f7f4f9", "#e7e1ef", "#d4b9da", "#c994c7", "#df65b0", "#e7298a", "#ce1256", "#91003f"],
+        9: ["#f7f4f9", "#e7e1ef", "#d4b9da", "#c994c7", "#df65b0", "#e7298a", "#ce1256", "#980043", "#67001f"]
     },
     "Purples": {
         3: ["#efedf5", "#bcbddc", "#756bb1"],
@@ -136,12 +136,12 @@ SEQUENTIAL_PALETTES = {
     },
     "YlGn": {
         3: ["#f7fcb9", "#addd8e", "#31a354"],
-        4: ["#ffffcc", "#c2e699", "#78c679", "#238b45"],
+        4: ["#ffffcc", "#c2e699", "#78c679", "#238443"],
         5: ["#ffffcc", "#c2e699", "#78c679", "#31a354", "#006837"],
         6: ["#ffffcc", "#d9f0a3", "#addd8e", "#78c679", "#31a354", "#006837"],
-        7: ["#ffffcc", "#d9f0a3", "#addd8e", "#78c679", "#41ab5d", "#238b45", "#005a32"],
-        8: ["#ffffe5", "#f7fcb9", "#d9f0a3", "#addd8e", "#78c679", "#41ab5d", "#238b45", "#005a32"],
-        9: ["#ffffe5", "#f7fcb9", "#d9f0a3", "#addd8e", "#78c679", "#41ab5d", "#238b45", "#006837", "#004529"]
+        7: ["#ffffcc", "#d9f0a3", "#addd8e", "#78c679", "#41ab5d", "#238443", "#005a32"],
+        8: ["#ffffe5", "#f7fcb9", "#d9f0a3", "#addd8e", "#78c679", "#41ab5d", "#238443", "#005a32"],
+        9: ["#ffffe5", "#f7fcb9", "#d9f0a3", "#addd8e", "#78c679", "#41ab5d", "#238443", "#006837", "#004529"]
     },
     "YlGnBu": {
         3: ["#edf8b1", "#7fcdbb", "#2c7fb8"],
@@ -253,14 +253,14 @@ DIVERGING_PALETTES = {
     },
     "RdYlGn": {
         3: ["#fc8d59", "#ffffbf", "#91cf60"],
-        4: ["#d7191c", "#fdae61", "#abdda4", "#2b83ba"],
-        5: ["#d7191c", "#fdae61", "#ffffbf", "#abdda4", "#2b83ba"],
-        6: ["#d73027", "#fc8d59", "#fee08b", "#d9ef8b", "#91cf60", "#43a2ca"],
-        7: ["#d73027", "#fc8d59", "#fee08b", "#ffffbf", "#d9ef8b", "#91cf60", "#43a2ca"],
-        8: ["#d73027", "#f46d43", "#fdae61", "#fee08b", "#d9ef8b", "#abdda4", "#66c2a5", "#43a2ca"],
-        9: ["#d73027", "#f46d43", "#fdae61", "#fee08b", "#ffffbf", "#d9ef8b", "#abdda4", "#66c2a5", "#43a2ca"],
-        10: ["#a50026", "#d73027", "#f46d43", "#fdae61", "#fee08b", "#d9ef8b", "#abdda4", "#66c2a5", "#43a2ca", "#1a9850"],
-        11: ["#a50026", "#d73027", "#f46d43", "#fdae61", "#fee08b", "#ffffbf", "#d9ef8b", "#abdda4", "#66c2a5", "#43a2ca", "#1a9850"]
+        4: ["#d7191c", "#fdae61", "#a6d96a", "#1a9641"],
+        5: ["#d7191c", "#fdae61", "#ffffbf", "#a6d96a", "#1a9641"],
+        6: ["#d73027", "#fc8d59", "#fee08b", "#d9ef8b", "#91cf60", "#1a9850"],
+        7: ["#d73027", "#fc8d59", "#fee08b", "#ffffbf", "#d9ef8b", "#91cf60", "#1a9850"],
+        8: ["#d73027", "#f46d43", "#fdae61", "#fee08b", "#d9ef8b", "#a6d96a", "#66bd63", "#1a9850"],
+        9: ["#d73027", "#f46d43", "#fdae61", "#fee08b", "#ffffbf", "#d9ef8b", "#a6d96a", "#66bd63", "#1a9850"],
+        10: ["#a50026", "#d73027", "#f46d43", "#fdae61", "#fee08b", "#d9ef8b", "#a6d96a", "#66bd63", "#1a9850", "#006837"],
+        11: ["#a50026", "#d73027", "#f46d43", "#fdae61", "#fee08b", "#ffffbf", "#d9ef8b", "#a6d96a", "#66bd63", "#1a9850", "#006837"]
     },
     "Spectral": {
         3: ["#fc8d59", "#ffffbf", "#99d594"],
@@ -376,9 +376,10 @@ def get_palette_type(name: str) -> Optional[PaletteType]:
 
 
 def get_available_counts(name: str) -> List[int]:
-    """Get available color counts for a palette."""
-    if name in ALL_PALETTES:
-        return sorted(ALL_PALETTES[name].keys())
+    """Get available color counts for a palette (case-insensitive)."""
+    for key, counts in ALL_PALETTES.items():
+        if key.lower() == name.lower():
+            return sorted(counts)
     return []
 
 

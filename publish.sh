@@ -16,21 +16,41 @@ if [ -z "$VERSION" ]; then
     exit 1
 fi
 
+PACKAGE_VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/chorokit/__init__.py)
+if [ "$VERSION" != "$PACKAGE_VERSION" ]; then
+    echo "Error: pyproject.toml has version $VERSION but src/chorokit/__init__.py has $PACKAGE_VERSION."
+    exit 1
+fi
+
+if ! grep -qF "## [$VERSION]" CHANGELOG.md; then
+    echo "Error: CHANGELOG.md has no section for $VERSION."
+    exit 1
+fi
+
 echo "You are about to publish version '$VERSION'."
 echo
 
 # --- 2. Git Status Check ---
+# The release tag points at HEAD, so the build has to match what is on main.
 echo "--- Git Status Check ---"
-if ! git diff-index --quiet HEAD --; then
-    echo "Warning: Uncommitted changes detected in your working directory."
-    read -p "Are you sure you want to continue? (y/n) " -n 1 -r
-    echo
-    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-        echo "Publishing cancelled. Please commit your changes."
-        exit 1
-    fi
+if [ -n "$(git status --porcelain)" ]; then
+    echo "Error: Uncommitted or untracked files found. Commit or remove them first."
+    git status --short
+    exit 1
 fi
-echo "Git status is clean."
+
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+if [ "$BRANCH" != "main" ]; then
+    echo "Error: Releases are made from main, but the current branch is $BRANCH."
+    exit 1
+fi
+
+git fetch --quiet origin main
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+    echo "Error: Local main does not match origin/main. Push or pull first."
+    exit 1
+fi
+echo "Git status is clean and main matches origin."
 
 # --- 3. Pre-flight Checklist ---
 echo "--- Pre-flight Checklist ---"
@@ -38,13 +58,6 @@ read -p "Have you updated the README.md with any new features or changes? (y/n) 
 echo
 if [[ ! $REPLY =~ ^[Yy]$ ]]; then
     echo "Publishing cancelled. Please update the README.md."
-    exit 1
-fi
-
-read -p "Have you tested the ColorBrewer palettes and layout system? (y/n) " -n 1 -r
-echo
-if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-    echo "Publishing cancelled. Please test the core features."
     exit 1
 fi
 
@@ -57,35 +70,32 @@ if [[ ! $REPLY =~ ^[Yy]$ ]]; then
     exit 1
 fi
 
-# --- 5. Run Basic Tests ---
-echo "--- Running Basic Tests ---"
-echo "Testing imports..."
-if ! python3 -c "from chorokit import plot_choropleth, LegendConfig, LayoutConfig; print('✅ Imports successful')"; then
-    echo "Error: Import test failed. Please fix before publishing."
-    exit 1
-fi
-
-echo "Testing ColorBrewer palettes..."
-if ! python3 -c "from chorokit.palettes import get_palette_colors; colors = get_palette_colors('Blues', 5); assert len(colors) == 5; print('✅ ColorBrewer test passed')"; then
-    echo "Error: ColorBrewer test failed. Please fix before publishing."
-    exit 1
-fi
-
-echo "✅ Basic tests passed."
-
-# --- 6. Prerequisite Check ---
+# --- 5. Prerequisite Check ---
 echo "Checking for required tools..."
 command -v python3 >/dev/null 2>&1 || { echo >&2 "Error: python3 is not installed. Aborting."; exit 1; }
-python3 -m pip show build >/dev/null 2>&1 || { echo >&2 "Error: 'build' is not installed. Run 'pip install build'. Aborting."; exit 1; }
-python3 -m pip show twine >/dev/null 2>&1 || { echo >&2 "Error: 'twine' is not installed. Run 'pip install twine'. Aborting."; exit 1; }
+for MODULE in build twine pytest pytest_mpl chorokit; do
+    python3 -c "import $MODULE" >/dev/null 2>&1 || {
+        echo >&2 "Error: '$MODULE' is not available to $(command -v python3)."
+        echo >&2 "Activate the virtual environment, then run: pip install -e '.[dev]' build twine"
+        exit 1
+    }
+done
 echo "Tools found."
 HAS_GH=$(command -v gh >/dev/null 2>&1 && echo "true" || echo "false")
+
+# --- 6. Run Tests ---
+echo "--- Running Tests ---"
+if ! python3 -m pytest -q --disable-warnings; then
+    echo "Error: Tests failed. Please fix before publishing."
+    exit 1
+fi
 
 # --- 7. Clean and Build ---
 echo "Cleaning up previous builds..."
 rm -rf build dist chorokit.egg-info
 echo "Building the package..."
 python3 -m build
+python3 -m twine check --strict dist/*
 echo "Build complete. New files are in the dist/ directory:"
 ls -l dist
 
@@ -159,7 +169,7 @@ select choice in "Publish to TestPyPI" "Publish to PyPI (Official)" "Cancel"; do
                     if [ -f "CHANGELOG.md" ]; then
                         echo "Extracting release notes from CHANGELOG.md..."
                         # Extract the section for this version from CHANGELOG.md
-                        NOTES=$(awk "/^## \[$VERSION\]/{flag=1; next} /^## \[/{flag=0} flag" CHANGELOG.md | sed '/^$/d' | head -50)
+                        NOTES=$(awk "/^## \[$VERSION\]/{flag=1; next} /^## \[/{flag=0} flag" CHANGELOG.md | sed -e '/^$/d' -e '/^---$/d')
                         
                         if [ -z "$NOTES" ]; then
                             echo "Warning: Could not find version $VERSION in CHANGELOG.md, using default notes."

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import List, Optional, Sequence, Tuple, Literal, Union
+from dataclasses import dataclass, field, replace
+from typing import Any, List, Mapping, Optional, Sequence, Tuple, Literal, Union
 
 import geopandas as gpd
 import matplotlib
@@ -9,30 +9,54 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
-from matplotlib.colors import BoundaryNorm, Normalize
+from matplotlib.colors import BoundaryNorm, ListedColormap, Normalize
 
 from pyproj import CRS
 from .projection import ensure_projected
-from .legend import add_binned_colorbar, add_continuous_colorbar, add_missing_swatch
-from .layout import LegendSpec, compute_layout
+from .legend import (
+    Swatch,
+    add_binned_colorbar,
+    add_continuous_colorbar,
+    add_missing_swatch,
+    add_swatches,
+)
+from .layout import (
+    LegendSpec,
+    compute_layout,
+    content_width,
+    flow_swatches,
+    wrap_footer,
+    wrap_text,
+)
 from .style import Theme
 from .classify import (
     compute_breaks,
     discrete_cmap,
     generate_boundary_labels,
     generate_interval_labels,
+    resolve_categories,
+    round_computed_breaks,
 )
+
+# temporary column holding category positions
+_CODE_COLUMN = "__chorokit_code"
 
 
 @dataclass
 class Overlay:
-    """A boundary or outline layer drawn on top of the choropleth."""
+    """A boundary, outline or hatched layer drawn on top of the choropleth.
+
+    ``hatch`` takes a matplotlib pattern such as ``"///"``, drawn in
+    ``edgecolor``. ``label`` adds a swatch for the layer to the legend.
+    """
 
     gdf: gpd.GeoDataFrame
     edgecolor: str = "#666666"
     linewidth: float = 0.4
     facecolor: str = "none"
     zorder: int = 3
+    hatch: Optional[str] = None
+    label: Optional[str] = None
 
 
 @dataclass
@@ -52,7 +76,7 @@ class Inset:
 
 @dataclass
 class LegendConfig:
-    kind: Literal["binned", "continuous"] = "binned"
+    kind: Literal["binned", "continuous", "categorical"] = "binned"
     title: Optional[str] = None
     location: Literal["bottom", "top"] = "top"
     # "center" (default) or "left" under the title block
@@ -60,7 +84,9 @@ class LegendConfig:
     # deprecated and ignored: top/bottom legends are always horizontal
     orientation: Optional[str] = None
     breaks: Optional[List[float]] = None  # for binned
-    labels: Optional[List[str]] = None  # for binned
+    # one per bin or break; for categorical, one per category or a mapping of
+    # value to label
+    labels: Union[List[str], Mapping[Any, str], None] = None
     vmin: Optional[float] = None  # for continuous
     vmax: Optional[float] = None  # for continuous
     # auto-classification (optional)
@@ -81,7 +107,11 @@ class LegendConfig:
     # color palette preference for binned legends
     # When provided, we discretize to this many colors. If breaks are not provided,
     # we compute breaks using `scheme` (default to equal intervals) sized to n.
-    palette: Optional[Tuple[str, int]] = None
+    # For categorical legends the count may be None to fit the categories.
+    palette: Optional[Tuple[str, Optional[int]]] = None
+    # for categorical: ordered mapping of value to color, or a sequence of values
+    # colored from `palette` (default Set2). Omit to use every value in the data.
+    categories: Union[Mapping[Any, str], Sequence[Any], None] = None
 
 
 @dataclass
@@ -131,17 +161,16 @@ def plot_choropleth(
     Pass ``overlays`` (e.g. state boundaries) to draw outline layers on top
     of the filled polygons. ``insets`` share classification, normalization and
     missing-data styling with the main map, while using their own projections.
+
+    Use ``LegendConfig(kind="categorical")`` for named categories. ``cmap`` does
+    not apply to them; colors come from ``categories`` or ``palette``.
     """
     legend = legend or LegendConfig()
-    layout = layout or LayoutConfig()
-    if title is not None:
-        layout.title = title
-    if subtitle is not None:
-        layout.subtitle = subtitle
-    if source is not None:
-        layout.source = source
-    if credit is not None:
-        layout.credit = credit
+    # copy so text passed here does not carry over when a layout is reused
+    text = dict(title=title, subtitle=subtitle, source=source, credit=credit)
+    layout = replace(
+        layout or LayoutConfig(), **{k: v for k, v in text.items() if v is not None}
+    )
 
     # projection (layout overrides if set)
     effective_auto = auto_project_data if layout.auto_project is None else bool(layout.auto_project)
@@ -171,7 +200,22 @@ def plot_choropleth(
 
     norm: Union[BoundaryNorm, Normalize, None] = None
     breaks_to_use: Optional[List[float]] = legend.breaks
-    labels_to_use: Optional[List[str]] = legend.labels
+    labels_to_use = legend.labels
+    fill_column = value
+    category_swatches: List[Swatch] = []
+
+    if legend.kind == "categorical":
+        keys, colors, names = resolve_categories(
+            values, legend.categories, legend.labels, legend.palette
+        )
+        category_swatches = [Swatch(name, color) for name, color in zip(names, colors)]
+        fill_column = _CODE_COLUMN
+        codes = {key: i for i, key in enumerate(keys)}
+        gdf_plot = _with_codes(gdf_plot, value, codes)
+        inset_data = [(inset, _with_codes(data, value, codes)) for inset, data in inset_data]
+        if keys:
+            colormap = ListedColormap(colors)
+            norm = BoundaryNorm([i - 0.5 for i in range(len(keys) + 1)], ncolors=len(keys))
 
     if legend.kind == "binned":
         palette_name: Optional[str] = None
@@ -180,6 +224,8 @@ def plot_choropleth(
             palette_name, palette_n = legend.palette
 
         if breaks_to_use is None:
+            if legend.scheme or palette_n is not None:
+                _require_numeric(values, value)
             if legend.scheme:
                 k_classes = palette_n or legend.k
                 breaks_to_use = compute_breaks(
@@ -198,6 +244,11 @@ def plot_choropleth(
                     round_breaks=legend.round_breaks,
                 )
         if breaks_to_use is not None and labels_to_use is None:
+            if legend.breaks is None:
+                # the map and the legend text share these edges
+                breaks_to_use = round_computed_breaks(
+                    breaks_to_use, compact=legend.compact, keep_interior=legend.round_breaks
+                )
             if legend.label_style == "boundary":
                 labels_to_use = generate_boundary_labels(
                     breaks_to_use, compact=legend.compact, percent=legend.percent
@@ -231,28 +282,39 @@ def plot_choropleth(
             ),
         )
 
-    has_legend = (
+    has_bar = (
         (legend.kind == "binned" and bool(breaks_to_use))
         or (legend.kind == "continuous" and legend.vmin is not None and legend.vmax is not None)
     )
+    has_legend = has_bar or bool(category_swatches)
     has_missing = bool(values.isna().any())
     if legend.show_missing == "auto":
         draw_missing = has_missing and has_legend
     else:
         draw_missing = bool(legend.show_missing) and has_legend
 
+    swatches = list(category_swatches)
+    if category_swatches and draw_missing:
+        swatches.append(Swatch(legend.missing_label, missing_color))
+    swatches += _overlay_swatches(overlays, insets)
+
     if layout.theme:
         layout.theme.apply()
+    # measured after the theme sets the font
+    text_w = content_width(layout.width, layout.margins)
+    layout = _wrap_layout_text(layout, text_w)
     minx, miny, maxx, maxy = gdf_plot.total_bounds
     span_x = float(maxx - minx)
     span_y = float(maxy - miny)
     map_aspect = span_x / span_y if span_x > 0 and span_y > 0 else 1.0
 
-    legend_spec = (
-        LegendSpec(location=legend.location, has_title=bool(legend.title), align=legend.align)
-        if has_legend
-        else None
-    )
+    legend_spec = None
+    if has_bar or swatches:
+        legend_spec = LegendSpec(
+            location=legend.location, has_title=bool(legend.title), align=legend.align, has_bar=has_bar
+        )
+        rows = flow_swatches([s.label for s in swatches], text_w, legend_spec.tick_fontsize)
+        legend_spec = replace(legend_spec, swatch_rows=len(rows))
     computed = compute_layout(
         map_aspect,
         width=layout.width,
@@ -264,6 +326,9 @@ def plot_choropleth(
         has_credit=bool(layout.credit),
         legend=legend_spec,
         max_height=layout.max_height,
+        title_lines=_line_count(layout.title),
+        subtitle_lines=_line_count(layout.subtitle),
+        footer_lines=max(_line_count(layout.source), _line_count(layout.credit)),
     )
 
     fig = plt.figure(figsize=(computed.fig_width, computed.fig_height))
@@ -272,7 +337,7 @@ def plot_choropleth(
     ax.margins(0)
 
     plot_kwargs = dict(
-        column=value,
+        column=fill_column,
         cmap=colormap,
         edgecolor=edgecolor,
         linewidth=linewidth,
@@ -295,13 +360,7 @@ def plot_choropleth(
                 ogdf = ogdf.to_crs(target_crs)
             elif target_crs is not None and ogdf.crs is None:
                 ogdf = ogdf.set_crs(target_crs)
-            ogdf.plot(
-                ax=ax,
-                facecolor=overlay.facecolor,
-                edgecolor=overlay.edgecolor,
-                linewidth=overlay.linewidth,
-                zorder=overlay.zorder,
-            )
+            _draw_overlay(ax, ogdf, overlay)
 
     for inset, data in inset_data:
         mx, my, mw, mh = computed.map_rect
@@ -317,10 +376,7 @@ def plot_choropleth(
         for overlay in inset.overlays:
             ogdf = overlay.gdf.to_crs(data.crs)
             if not ogdf.empty:
-                ogdf.plot(
-                    ax=iax, facecolor=overlay.facecolor, edgecolor=overlay.edgecolor,
-                    linewidth=overlay.linewidth, zorder=overlay.zorder,
-                )
+                _draw_overlay(iax, ogdf, overlay)
         iax.set_xlim(xlim)
         iax.set_ylim(ylim)
         if inset.label:
@@ -357,9 +413,78 @@ def plot_choropleth(
                 text_color=layout.theme.quiet_color,
             )
 
+    if computed.swatch_rect is not None:
+        add_swatches(
+            fig,
+            swatches,
+            computed.swatch_rect,
+            # a colorbar already carries the title
+            label=None if has_bar else legend.title,
+            align=legend.align,
+        )
+
     _add_layout_text(fig, layout, computed)
 
     return fig, ax
+
+
+def _with_codes(gdf: gpd.GeoDataFrame, value: str, codes: Mapping[Any, int]) -> gpd.GeoDataFrame:
+    """Add a column of category positions; missing values stay missing."""
+    return gdf.assign(**{_CODE_COLUMN: gdf[value].astype(object).map(codes).astype(float)})
+
+
+def _require_numeric(values: pd.Series, name: str) -> None:
+    try:
+        values.dropna().astype(float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"Column {name!r} is not numeric and cannot be binned. "
+            'Use LegendConfig(kind="categorical") for named categories.'
+        ) from exc
+
+
+def _draw_overlay(ax: Axes, gdf: gpd.GeoDataFrame, overlay: Overlay) -> None:
+    kwargs = {"hatch": overlay.hatch} if overlay.hatch else {}
+    gdf.plot(
+        ax=ax,
+        facecolor=overlay.facecolor,
+        edgecolor=overlay.edgecolor,
+        linewidth=overlay.linewidth,
+        zorder=overlay.zorder,
+        **kwargs,
+    )
+
+
+def _overlay_swatches(
+    overlays: Optional[Sequence[Overlay]], insets: Optional[Sequence[Inset]]
+) -> List[Swatch]:
+    """One swatch per labeled overlay; insets repeating a label share it."""
+    layers = list(overlays or ())
+    for inset in insets or ():
+        layers.extend(inset.overlays)
+    found = {}
+    for layer in layers:
+        if layer.label and layer.label not in found:
+            found[layer.label] = Swatch(
+                layer.label, layer.facecolor, layer.edgecolor, layer.linewidth, layer.hatch
+            )
+    return list(found.values())
+
+
+def _line_count(text: Optional[str]) -> int:
+    return text.count("\n") + 1 if text else 1
+
+
+def _wrap_layout_text(layout: LayoutConfig, max_width: float) -> LayoutConfig:
+    """Return a copy of ``layout`` with text wrapped to ``max_width`` inches."""
+    theme = layout.theme
+    source, credit = wrap_footer(layout.source, layout.credit, max_width, theme.source_fontsize)
+    title, subtitle = layout.title, layout.subtitle
+    if title:
+        title = wrap_text(title, max_width, theme.title_fontsize, theme.title_weight)
+    if subtitle:
+        subtitle = wrap_text(subtitle, max_width, theme.subtitle_fontsize)
+    return replace(layout, title=title, subtitle=subtitle, source=source, credit=credit)
 
 
 def _add_layout_text(fig: Figure, layout: LayoutConfig, computed) -> None:

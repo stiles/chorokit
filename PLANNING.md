@@ -61,21 +61,43 @@ features are added when an example needs them, not as a standalone wishlist.
   compact/`%` labels; Census of Agriculture examples
 - Bundled Barlow as the default theme font
 
-## v0.3.0 - Real maps, features they force
+## v0.3.0 completed (2026-12-25)
 
 Goal: more publishable examples, and only the product features those maps need.
 Docs stay thin (README gallery); a full docs site waits for 0.4.
 
 ### Example gallery
 - [x] National US map that includes Alaska and Hawaii
-- One metro or regional map beyond LA County
-- One non-US example if suitable data is handy
-- README becomes a short visual gallery of the best outputs
+- [x] README becomes a short visual gallery of the best outputs
 
 ### Features pulled by those examples
 - [x] Composite U.S. maps with repositioned Alaska and Hawaii
-- SVG and clean PDF output (exact canvas, no tight-bbox surprises)
-- Quality fixes only when an example hits them (legend spacing, overlay edge cases, etc.)
+- [x] Quality fixes only when an example hits them (legend spacing, overlay edge cases, etc.)
+
+### Found while mapping California heat policy zones (2026-12-25)
+
+A district map with three named categories, one split district and a long subtitle.
+
+Fixes:
+- [x] Correct the ColorBrewer tables in `palettes.py`. 31 of 258 palette and class-count
+  combinations differ from `palettable`: `RdYlGn` (4-11), `PuRd` (3-9), `PuBuGn` (4-9),
+  `PuBu` (3, 8, 9), `YlGn` (4, 7-9) and `Oranges` (7-9). Some are one digit off, but
+  `RdYlGn` ends in blue instead of green. Add a test against reference values
+- [x] Hide minor ticks on binned legends. `tick_params(length=0)` in `add_binned_colorbar`
+  only covers major ticks, so short black marks show at the class edges
+- [x] Stop changing the caller's `LayoutConfig`. `plot_choropleth(..., title=...)` writes the
+  title to the object passed in, so it carries over when a layout is reused. Use
+  `dataclasses.replace`
+- [x] Wrap long titles, subtitles and sources to the content width, and add the extra lines
+  to the band height. Text now runs off the canvas with no warning
+- [x] Update the `mstiles/chorokit` links in `README.md` and `pyproject.toml` to
+  `stiles/chorokit`. The old address returns a 404
+
+Features:
+- [x] Categorical fills: `LegendConfig(kind="categorical")` with an ordered mapping of value to
+  color or label, drawn as swatches. A text column with a `palette` now raises a
+  `ValueError`, so the map used numeric codes and breaks at 0.5, 1.5, 2.5 and 3.5
+- [x] `hatch` on `Overlay`, with an optional legend swatch, for split or uncertain areas
 
 ### CI reliability
 - Visual baselines regenerated on Ubuntu (see `.github/workflows/update-mpl-baselines.yml`)
@@ -91,6 +113,11 @@ Docs stay thin (README gallery); a full docs site waits for 0.4.
 ## v0.4.0 - Convince and scale
 
 Goal: make the package discoverable and easier for people who did not write it.
+
+### Carried over from 0.3
+- One metro or regional map beyond LA County
+- One non-US example if suitable data is handy
+- SVG and clean PDF output (exact canvas, no tight-bbox surprises)
 
 ### Docs site
 - Gallery-driven docs with the 0.3 maps as the spine
@@ -112,7 +139,8 @@ Goal: make the package discoverable and easier for people who did not write it.
 
 ### Cartography
 - Multi-layer fills (not just boundary overlays)
-- Annotation system: labels, callouts, north arrows
+- Annotation system: labels, callouts, north arrows. Start with a callout that takes a
+  geometry, text and offset, which the heat zones map needed for Los Angeles Unified
 - Interactive output with web mapping libraries
 
 ### Data

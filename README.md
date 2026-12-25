@@ -2,47 +2,47 @@
 
 A Python helper that creates clean choropleth maps with defaults for projection, layout, legend and other key configurations.
 
-[Install](#install) · [Quick start](#quick-start) · [Configuration](#configuration) · [All examples and data sources](examples/README.md)
+[Install](#install) · [Quick start](#quick-start) · [Configuration](#configuration) · [All examples and data sources](https://github.com/stiles/chorokit/blob/main/examples/README.md)
 
 ## Gallery
 
 ### Farmland by county
 
-![Farmland as a share of county land area in 2022](examples/visuals/ag_farmland_share.png)
+![Farmland as a share of county land area in 2022](https://raw.githubusercontent.com/stiles/chorokit/main/examples/visuals/ag_farmland_share.png)
 
 Share of county land devoted to farming, 2022. Demonstrates a sequential palette,
 rounded percentage breaks, state boundary overlays and a left-aligned legend.
-[Example script](examples/ag_census_maps.py) · [Data and reproduction guide](examples/README.md#la-county-demographics-and-census-of-agriculture)
+[Example script](https://github.com/stiles/chorokit/blob/main/examples/ag_census_maps.py) · [Data and reproduction guide](https://github.com/stiles/chorokit/blob/main/examples/README.md#la-county-demographics-and-census-of-agriculture)
 
 ### Presidential election margin
 
-![Democratic and Republican presidential vote margins by county in 2024](examples/visuals/election_2024_margin.png)
+![Democratic and Republican presidential vote margins by county in 2024](https://raw.githubusercontent.com/stiles/chorokit/main/examples/visuals/election_2024_margin.png)
 
 Democratic and Republican leads in 2024, measured in percentage points.
 Demonstrates a diverging scale with fixed breaks around zero; the darkest shades
 include leads of 30 points or more.
-[Example script](examples/election_2024_margin.py) · [Data and definitions](examples/README.md#2024-election-margin)
+[Example script](https://github.com/stiles/chorokit/blob/main/examples/election_2024_margin.py) · [Data and definitions](https://github.com/stiles/chorokit/blob/main/examples/README.md#2024-election-margin)
 
 ### Los Angeles County demographics
 
-![Non-Hispanic Asian share of population in Los Angeles County, 2020](examples/visuals/lacounty_demographics_map_pc_nh_asn.png)
+![Non-Hispanic Asian share of population in Los Angeles County, 2020](https://raw.githubusercontent.com/stiles/chorokit/main/examples/visuals/lacounty_demographics_map_pc_nh_asn.png)
 
 Non-Hispanic Asian share of the population, 2020. Demonstrates detailed regional
 geography, explicit class breaks and a layout that adapts to a tall map.
-[Example script](examples/la_county_map.py) · [Data and reproduction guide](examples/README.md#la-county-demographics-and-census-of-agriculture)
+[Example script](https://github.com/stiles/chorokit/blob/main/examples/la_county_map.py) · [Data and reproduction guide](https://github.com/stiles/chorokit/blob/main/examples/README.md#la-county-demographics-and-census-of-agriculture)
 
 ### Gen Z by county
 
-![Gen Z share of county population using Esri's 2018 estimates](examples/visuals/demos_gen_z_share.png)
+![Gen Z share of county population using Esri's 2018 estimates](https://raw.githubusercontent.com/stiles/chorokit/main/examples/visuals/demos_gen_z_share.png)
 
 Gen Z as a share of county population across all 50 states, using Esri's 2018
 estimates and its 1999–2016 birth-year definition. Demonstrates natural breaks,
 readable percentage labels, and repositioned Alaska and Hawaii counties.
-[Example script](examples/county_demographics.py) · [Data and definitions](examples/README.md#county-demographics-2018-estimates)
+[Example script](https://github.com/stiles/chorokit/blob/main/examples/county_demographics.py) · [Data and definitions](https://github.com/stiles/chorokit/blob/main/examples/README.md#county-demographics-2018-estimates)
 
-[Browse all 10 maps](examples/README.md#map-index), including cattle, poultry,
+[Browse all 10 maps](https://github.com/stiles/chorokit/blob/main/examples/README.md#map-index), including cattle, poultry,
 income, population density, millennials and the 50-state population map. The
-[example guide](examples/README.md) includes commands, data sources and cache behavior.
+[example guide](https://github.com/stiles/chorokit/blob/main/examples/README.md) includes commands, data sources and cache behavior.
 
 ## Install
 
@@ -52,7 +52,7 @@ pip install chorokit
 
 For development:
 ```bash
-git clone https://github.com/mstiles/chorokit.git
+git clone https://github.com/stiles/chorokit.git
 cd chorokit
 pip install -e ".[dev]"
 ```
@@ -200,20 +200,48 @@ layout = LayoutConfig(
 fig, ax = plot_choropleth(gdf, value="pc_nh_asn", cmap="Reds", legend=legend, layout=layout)
 ```
 
+### Categories and hatched areas
+
+```python
+from chorokit import plot_choropleth, LegendConfig, Overlay
+
+legend = LegendConfig(
+    kind="categorical",
+    title="Heat policy zone",
+    categories={"Coastal": "#a6cee3", "Inland": "#fdbf6f", "Desert": "#e31a1c"},
+)
+
+split = Overlay(split_districts, edgecolor="#222222", hatch="///", label="Split between zones")
+
+fig, ax = plot_choropleth(districts, value="zone", legend=legend, overlays=[split])
+```
+
+`categories` sets the legend order. Pass a list of values with
+`palette=("Set2", 3)` to use ColorBrewer colors, or omit it to use every value in
+the column. `labels` renames categories with a list or a mapping of value to
+label. A value in the data that is missing from `categories` raises a `ValueError`.
+
+The CLI equivalent, without the hatched overlay:
+
+```bash
+chorokit districts.geojson zone --legend-kind categorical \
+  --categories "Coastal=#a6cee3,Inland=#fdbf6f,Desert=#e31a1c"
+```
+
 ## Features
 
-- **Layout**: figure height comes from the map aspect plus fixed-size title, legend and source bands, so spacing is identical for wide, tall or square geographies
+- **Layout**: figure height comes from the map aspect plus fixed-size title, legend and source bands, so spacing is identical for wide, tall or square geographies. Long titles, subtitles and sources wrap to the content width
 - **Projection**: auto-projects geographic data. Local/regional extents use a suitable UTM zone; large CONUS extents use EPSG:5070. You can pass an explicit CRS via int, EPSG string or `pyproj.CRS`.
 - **Composite U.S. maps**: `plot_us_choropleth()` and `--us-composite` scale and reposition Alaska and Hawaii beneath the Southwest while preserving one national color scale
-- **Legend**: top or bottom placement (always horizontal); left or center align; binned or continuous; auto breaks via `scheme` and `k`; optional log classification and nice-round edges; interval or boundary labels with compact `k`/`M`/`%` formatting; automatic No-data swatch
-- **Overlays**: pass `Overlay` layers (state lines, etc.) drawn on top of the fill
+- **Legend**: top or bottom placement (always horizontal); left or center align; binned, continuous or categorical; auto breaks via `scheme` and `k`; optional log classification and nice-round edges; interval or boundary labels with compact `k`/`M`/`%` formatting; automatic No-data swatch
+- **Overlays**: pass `Overlay` layers (state lines, etc.) drawn on top of the fill, with an optional `hatch` pattern and legend `label`
 - **ColorBrewer palettes**: access to ColorBrewer 2.0 sequential, diverging and qualitative color schemes with discrete class counts
 - **Theme**: Barlow ships with the package for consistent typography; override via `LayoutConfig.theme`
 - **CLI**: flags for projection, legend options and auto classification
 
 ## Development
 
-See [the project principles and roadmap](PLANNING.md) for design goals and priorities.
+See [the project principles and roadmap](https://github.com/stiles/chorokit/blob/main/PLANNING.md) for design goals and priorities.
 
 ```bash
 pip install -e ".[dev]"
@@ -235,4 +263,4 @@ ColorBrewer color specifications and designs were developed by Cynthia Brewer ([
 
 ## License
 
-MIT
+MIT. The bundled Barlow fonts use the [SIL Open Font License](https://github.com/stiles/chorokit/blob/main/src/chorokit/fonts/OFL.txt).

@@ -3,9 +3,25 @@ from __future__ import annotations
 import argparse
 
 import geopandas as gpd
+from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
 from .api import plot_choropleth, LayoutConfig, LegendConfig
 from .us import plot_us_choropleth
+
+
+def _parse_categories(text: str, numeric: bool):
+    """Parse 'a=#111111,b=#222222' into a mapping, or 'a,b' into a list."""
+    items = [x.strip() for x in text.split(",") if x.strip()]
+    has_color = ["=" in x for x in items]
+    if any(has_color) and not all(has_color):
+        raise ValueError("give every category a color or none of them")
+    pairs = [x.rsplit("=", 1) if "=" in x else (x, None) for x in items]
+    keys = [float(k) if numeric else k.strip() for k, _ in pairs]
+    if len(set(keys)) != len(keys):
+        raise ValueError("duplicate category")
+    if any(has_color):
+        return {key: color.strip() for key, (_, color) in zip(keys, pairs)}
+    return keys
 
 
 def main() -> None:
@@ -19,7 +35,7 @@ def main() -> None:
     p.add_argument("--credit", default=None)
     p.add_argument("--cmap", default="YlOrRd")
     p.add_argument("--legend-title", default=None)
-    p.add_argument("--legend-kind", choices=["binned", "continuous"], default="binned")
+    p.add_argument("--legend-kind", choices=["binned", "continuous", "categorical"], default="binned")
     p.add_argument("--legend-location", choices=["bottom", "top"], default="top")
     p.add_argument("--legend-align", choices=["center", "left"], default="center")
     p.add_argument(
@@ -29,7 +45,13 @@ def main() -> None:
     )
     p.add_argument(
         "--legend-labels",
-        help="Comma-separated labels for binned legend (must align with breaks)",
+        help="Comma-separated labels for a binned or categorical legend (must align with breaks or categories)",
+        default=None,
+    )
+    p.add_argument(
+        "--categories",
+        help="Ordered categories for --legend-kind categorical, as value=color pairs or values only "
+        "(e.g., low=#fee8c8,high=#e34a33 or low,high)",
         default=None,
     )
     p.add_argument("--scheme", help="Auto classification scheme: quantiles, equal, natural", default=None)
@@ -72,6 +94,18 @@ def main() -> None:
     if args.legend_labels:
         labels = [x.strip() for x in args.legend_labels.split(",") if x.strip()]
 
+    categories = None
+    if args.categories:
+        if args.legend_kind != "categorical":
+            p.error("--categories needs --legend-kind categorical")
+        column = gdf[args.value]
+        try:
+            categories = _parse_categories(
+                args.categories, numeric=is_numeric_dtype(column) and not is_bool_dtype(column)
+            )
+        except ValueError as exc:
+            p.error(f"--categories: {exc}")
+
     palette = None
     if args.palette:
         if ":" in args.palette:
@@ -100,6 +134,7 @@ def main() -> None:
         palette=palette,  # type: ignore[arg-type]
         vmin=args.vmin,
         vmax=args.vmax,
+        categories=categories,
     )
     layout = LayoutConfig(
         title=args.title,
