@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned for v0.4.0 - Convince and scale
+- Metro and non-US example maps
+- Tested SVG and PDF output
+- Gallery-driven docs site, ColorBrewer guide, CLI tutorials
+- Smarter classification defaults and palette `k` guardrails
+- More named projections as examples need them
+- Layout presets distilled from the example gallery
+
+---
+
+## [0.3.0] - 2026-12-25
+
 ### Added
 - `plot_us_choropleth()` for national state or county maps with Alaska and
   Hawaii scaled and repositioned in one composite map with one classification
@@ -15,18 +27,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CLI `--us-composite FIPS_COLUMN` support (`--us-insets` remains an alias)
 - A 50-state population example using official 2020 Census resident counts
 - County demographic examples updated to include Alaska and Hawaii
+- `LegendConfig(kind="categorical")` with `categories`, drawn as labeled swatches,
+  and CLI `--categories`
+- `Overlay.hatch` for hatched areas and `Overlay.label` for a legend swatch
 
-### Planned for v0.3.0 - Real maps, features they force
-- Publishable example gallery (metro and optional non-US examples remain)
-- SVG and clean PDF output
-- Linux-stable visual baselines for CI
-- README visual gallery (full docs site waits for 0.4)
+### Changed
+- Long titles, subtitles, sources and credits wrap to the content width, and the
+  figure grows by the added lines
+- Automatic breaks are rounded to readable numbers, and the map and legend use the
+  same rounded values. Places close to a class edge can change color. Explicit
+  `breaks` are used as given
+- Binning a text column raises an error that points to `kind="categorical"`
+- The source package on PyPI holds only the code, README, changelog and license
 
-### Planned for v0.4.0 - Convince and scale
-- Gallery-driven docs site, ColorBrewer guide, CLI tutorials
-- Smarter classification defaults and palette `k` guardrails
-- More named projections as examples need them
-- Layout presets distilled from the example gallery
+### Fixed
+- 31 ColorBrewer palette and class-count combinations that did not match the
+  reference values, in `RdYlGn`, `PuRd`, `PuBuGn`, `PuBu`, `YlGn` and `Oranges`.
+  Maps that use these through `palette` change color
+- Short black marks at the class edges of binned legends
+- Legend labels for automatic breaks no longer show long decimals, such as
+  `0.000000–21.829736`
+- `plot_choropleth()` no longer changes the `LayoutConfig` passed to it
+- Repository links in the README and package metadata, and README images on PyPI
+- The package includes the license for the bundled Barlow fonts
 
 ---
 

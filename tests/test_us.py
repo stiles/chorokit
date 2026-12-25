@@ -3,6 +3,7 @@
 import geopandas as gpd
 import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgba
+from matplotlib.path import Path
 import numpy as np
 import pytest
 from shapely.geometry import MultiPolygon, box
@@ -23,6 +24,11 @@ def national():
     )
 
 
+def _ring_count(collection):
+    """Count drawn rings; GeoPandas 1.2 draws a multipolygon as one path."""
+    return sum(int((path.codes == Path.MOVETO).sum()) for path in collection.get_paths())
+
+
 @pytest.fixture(autouse=True)
 def close_figures():
     yield
@@ -40,7 +46,7 @@ def test_shared_scale_includes_noncontiguous_values(national, legend):
     fig.canvas.draw()
     layer = main.collections[0]
     assert layer.norm.vmax == 1000
-    assert len(layer.get_paths()) == 6
+    assert _ring_count(layer) == 6
     # Hawaii and California both have value 10 in the single composite layer.
     np.testing.assert_allclose(layer.get_facecolors()[0], layer.get_facecolors()[-1])
     assert not {"Alaska", "Hawaii"} & {axis.get_label() for axis in fig.axes}
@@ -81,14 +87,14 @@ def test_missing_value_in_hawaii_gets_shared_swatch(national):
         collection for collection in main.collections
         if np.allclose(collection.get_facecolors()[0], to_rgba("#E6E6E6"))
     )
-    assert len(missing.get_paths()) == 1
+    assert _ring_count(missing) == 1
 
 
 def test_all_missing_features_render(national):
     national["value"] = np.nan
     fig, main = plot_us_choropleth(national, "value")
     fig.canvas.draw()
-    assert len(main.collections[0].get_paths()) == 6
+    assert _ring_count(main.collections[0]) == 6
 
 
 @pytest.mark.parametrize("codes", [
@@ -170,7 +176,7 @@ def test_cli_national_map(national, monkeypatch, tmp_path):
     ])
     main()
     assert output.stat().st_size > 1000
-    assert len(plt.gcf().axes[0].collections[0].get_paths()) == 6
+    assert _ring_count(plt.gcf().axes[0].collections[0]) == 6
 
 
 @pytest.mark.parametrize("extra", [["--projection", "3857"], ["--no-auto-project"]])

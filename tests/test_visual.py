@@ -15,7 +15,7 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import pytest
 
-from chorokit import plot_choropleth, LegendConfig, LayoutConfig
+from chorokit import plot_choropleth, LegendConfig, LayoutConfig, Overlay
 from chorokit.style import Theme
 
 # DejaVu Sans ships with matplotlib, so baselines match across machines.
@@ -94,3 +94,24 @@ def test_palette_natural_top(geo):
 def test_continuous_bottom(geo):
     legend = LegendConfig(kind="continuous", vmin=0, vmax=400, title="Value per unit", location="bottom")
     return _plot(geo, legend, _layout(**FULL_TEXT))
+
+
+@pytest.mark.parametrize("geo", GEOS, indirect=True)
+@pytest.mark.mpl_image_compare(tolerance=TOLERANCE)
+def test_categorical_hatch_wrapped_text(geo):
+    x = geo.geometry.bounds.minx
+    thirds = (3 * (x - x.min()) / (x.max() - x.min() + 1e-9)).astype(int)
+    geo = geo.assign(value=thirds.map({0: "Coastal", 1: "Inland", 2: "Desert"}).where(geo["value"].notna()))
+    legend = LegendConfig(
+        kind="categorical",
+        categories={"Coastal": "#a6cee3", "Inland": "#fdbf6f", "Desert": "#e31a1c"},
+        title="Policy zone",
+    )
+    text = {
+        **FULL_TEXT,
+        "subtitle": "Each district follows the rules for the zone that covers most of its schools. "
+        "Hatched districts are split between two zones and can follow either set of rules, 2026",
+    }
+    overlay = Overlay(geo.iloc[60:64], edgecolor="#222222", hatch="///", label="Split district")
+    fig, _ = plot_choropleth(geo, value="value", legend=legend, layout=_layout(**text), overlays=[overlay])
+    return fig

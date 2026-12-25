@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from typing import List, Literal, Optional, Sequence, Union
+from typing import Any, List, Literal, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -9,7 +9,9 @@ from matplotlib.colors import Colormap, ListedColormap
 import mapclassify as mc
 import matplotlib
 
-from .palettes import create_colorbrewer_cmap
+from .palettes import create_colorbrewer_cmap, get_available_counts, get_palette_colors
+
+DEFAULT_CATEGORICAL_PALETTE = "Set2"
 
 # Snap Jenks/quantile edges to mantissa * 10^n so legends read cleanly
 # (37,412 → 40,000; 13,542 → 15,000).
@@ -180,6 +182,43 @@ def format_value(x: float, *, compact: bool = False, percent: bool = False) -> s
     return _fmt(x, precision)
 
 
+def round_computed_breaks(
+    breaks: Sequence[float], *, compact: bool = False, keep_interior: bool = False
+) -> List[float]:
+    """Round computed breaks so the map and its legend use the same numbers.
+
+    Interior edges move by at most a tenth of the distance to their nearest
+    neighbor, so classes never merge. The first edge rounds down and the last
+    rounds up to keep every value in range. Whole numbers keep every digit
+    unless ``compact`` is True, where at least two significant digits remain.
+    ``keep_interior`` leaves interior edges alone, for breaks already snapped to
+    round numbers.
+    """
+    last = len(breaks) - 1
+    out: List[float] = []
+    for i, edge in enumerate(breaks):
+        gaps = [abs(edge - breaks[j]) for j in (i - 1, i + 1) if 0 <= j <= last]
+        gap = min(gaps, default=0.0)
+        if gap == 0 or (keep_interior and 0 < i < last):
+            out.append(edge)
+            continue
+        # smallest d where half a unit in the last place is within gap / 10
+        decimals = math.ceil(-math.log10(gap / 5.0))
+        if compact:
+            if edge:
+                decimals = max(decimals, 1 - math.floor(math.log10(abs(edge))))
+        else:
+            decimals = max(decimals, 0)
+        rounded = round(float(edge), decimals)
+        if i == 0 and rounded > edge:
+            rounded = round(rounded - 10.0**-decimals, decimals)
+        elif i == last and rounded < edge:
+            rounded = round(rounded + 10.0**-decimals, decimals)
+        # adding zero turns -0.0 into 0.0
+        out.append(rounded + 0.0)
+    return out
+
+
 def generate_interval_labels(
     breaks: Sequence[float],
     *,
@@ -271,3 +310,73 @@ def discrete_cmap(base: Union[str, Colormap], n: int) -> ListedColormap:
 
     colors = base_cmap(np.linspace(0.1, 0.9, n))
     return ListedColormap(colors)
+
+
+def resolve_categories(
+    values: pd.Series,
+    categories: Union[Mapping[Any, str], Sequence[Any], None] = None,
+    labels: Union[Mapping[Any, str], Sequence[str], None] = None,
+    palette: Optional[Tuple[str, Optional[int]]] = None,
+) -> Tuple[List[Any], List[str], List[str]]:
+    """Return category values, colors and labels in legend order.
+
+    ``categories`` is a mapping of value to color or a sequence of values
+    colored from ``palette``. When omitted, the order comes from a pandas
+    categorical column or from sorting the unique values.
+    """
+    present = list(pd.unique(values.dropna()))
+    if categories is None:
+        if isinstance(values.dtype, pd.CategoricalDtype):
+            seen = set(present)
+            keys = [c for c in values.cat.categories if c in seen]
+        else:
+            try:
+                keys = sorted(present)
+            except TypeError:
+                keys = sorted(present, key=str)
+    else:
+        keys = list(categories)
+        if len(set(keys)) != len(keys):
+            raise ValueError("categories contains duplicate values")
+        unlisted = [v for v in present if v not in set(keys)]
+        if unlisted:
+            raise ValueError(f"Values missing from legend categories: {unlisted}")
+
+    if isinstance(categories, Mapping):
+        if palette is not None:
+            raise ValueError("Set colors in categories or use palette, not both")
+        colors = [categories[k] for k in keys]
+    else:
+        colors = _category_colors(len(keys), palette)
+
+    if labels is None:
+        names = [f"{k:g}" if isinstance(k, float) else str(k) for k in keys]
+    elif isinstance(labels, Mapping):
+        unknown = [k for k in labels if k not in set(keys)]
+        if unknown:
+            raise ValueError(f"Labels given for unknown categories: {unknown}")
+        names = [str(labels.get(k, k)) for k in keys]
+    else:
+        names = [str(label) for label in labels]
+        if len(names) != len(keys):
+            raise ValueError(f"labels must have {len(keys)} entries, one per category, got {len(names)}")
+    return keys, colors, names
+
+
+def _category_colors(n: int, palette: Optional[Tuple[str, Optional[int]]]) -> List[str]:
+    """Take the first ``n`` colors of a ColorBrewer palette."""
+    if n == 0:
+        return []
+    name, size = palette or (DEFAULT_CATEGORICAL_PALETTE, None)
+    counts = get_available_counts(name)
+    if size is None:
+        # ColorBrewer palettes start at three colors
+        size = max(n, 3)
+    colors = get_palette_colors(name, size)
+    if colors is None or len(colors) < n:
+        raise ValueError(
+            f"Palette {name!r} with {size} colors cannot fill {n} categories "
+            f"(available counts: {counts or 'none'}). "
+            "Pass categories as a mapping of value to color instead."
+        )
+    return colors[:n]
