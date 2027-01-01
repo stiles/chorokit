@@ -28,9 +28,9 @@ FULL_TEXT = dict(
     credit="Chorokit tests",
 )
 
-# macOS vs Linux FreeType rasterization often lands around RMS 10–18.
-# Keep this high enough for CI until baselines are regenerated on Ubuntu.
-TOLERANCE = 25
+# Deleting the title changes RMS by only about 1.3, so keep this low. If a new
+# Matplotlib release shifts text, regenerate the baselines instead of raising it.
+TOLERANCE = 1
 
 
 def _layout(**text) -> LayoutConfig:

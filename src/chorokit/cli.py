@@ -63,7 +63,7 @@ def main() -> None:
     p.add_argument("--percent", action="store_true", help="Format labels as percents")
     p.add_argument(
         "--palette",
-        help="Palette name and count like Reds:5 or Spectral:7 (overrides cmap, sizes discrete colors)",
+        help="Palette name like Reds, or name and count like Reds:5 (overrides cmap; the count sets the classes)",
         default=None,
     )
     p.add_argument("--vmin", type=float, default=None)
@@ -108,14 +108,10 @@ def main() -> None:
 
     palette = None
     if args.palette:
-        if ":" in args.palette:
-            name, n = args.palette.split(":", 1)
-            try:
-                palette = (name, int(n))
-            except ValueError:
-                palette = (name, None)
-        else:
-            palette = (args.palette, None)
+        name, colon, count = args.palette.partition(":")
+        if not name or (colon and not (count.isdecimal() and int(count) > 0)):
+            p.error("--palette must be a name or name:count, such as Reds or Reds:5")
+        palette = (name, int(count) if colon else None)
 
     legend = LegendConfig(
         title=args.legend_title,
@@ -131,7 +127,7 @@ def main() -> None:
         label_style=args.label_style,
         compact=args.compact,
         percent=args.percent,
-        palette=palette,  # type: ignore[arg-type]
+        palette=palette,
         vmin=args.vmin,
         vmax=args.vmax,
         categories=categories,

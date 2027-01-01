@@ -112,7 +112,7 @@ select choice in "Publish to TestPyPI" "Publish to PyPI (Official)" "Cancel"; do
                 exit 1
             fi
             echo "Uploading to TestPyPI..."
-            python3 -m twine upload --repository-url https://test.pypi.org/legacy/ -u __token__ -p "$PYPI_TEST" dist/*
+            TWINE_USERNAME=__token__ TWINE_PASSWORD="$PYPI_TEST" python3 -m twine upload --repository-url https://test.pypi.org/legacy/ dist/*
             echo
             echo "✅ Successfully published to TestPyPI."
             echo "You can view the package at: https://test.pypi.org/project/chorokit/$VERSION/"
@@ -130,7 +130,8 @@ select choice in "Publish to TestPyPI" "Publish to PyPI (Official)" "Cancel"; do
                     exit 1
                 fi
                 echo "Uploading to PyPI..."
-                python3 -m twine upload -u __token__ -p "$PYPI" dist/*
+                # the environment keeps the token out of the process list
+                TWINE_USERNAME=__token__ TWINE_PASSWORD="$PYPI" python3 -m twine upload dist/*
                 echo
                 echo "✅ Successfully published to PyPI!"
                 echo "Your package is now live at: https://pypi.org/project/chorokit/$VERSION/"

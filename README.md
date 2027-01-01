@@ -185,14 +185,14 @@ gdf = gpd.read_file("demographics.geojson")
 
 legend = LegendConfig(
     kind="binned",
-    title="Percent of population, by block",
+    title="Percent of population, by census tract",
     breaks=[0, 5, 15, 30, 50, 90],
     labels=["0", "5", "15", "30", "50", "90"],
 )
 
 layout = LayoutConfig(
     title="Percent non-Hispanic Asian",
-    subtitle="Los Angeles County blocks, 2020",
+    subtitle="Los Angeles County census tracts, 2020",
     source="Source: County of Los Angeles, Census 2020",
     width=10,
 )

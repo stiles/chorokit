@@ -102,7 +102,7 @@ Features:
 ### CI reliability
 - Visual baselines regenerated on Ubuntu (see `.github/workflows/update-mpl-baselines.yml`)
 - Unit tests on Python 3.10 and 3.12; image tests on 3.12 only
-- Image RMS tolerance allows macOS/Linux FreeType differences until baselines are Linux-native
+- Image RMS tolerance is 1, low enough to catch a missing title
 
 ### Out of scope for 0.3
 - Full ReadTheDocs site
