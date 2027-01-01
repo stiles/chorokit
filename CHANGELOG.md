@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- A warning reports values outside the legend breaks, including zero and negative
+  values with `log=True`. They still take the nearest end color
+- A warning reports a `palette` set on a continuous legend, which uses `cmap`
+- Overlays no longer widen the map view. Parts beyond the main layer are cropped
+- Theme fonts and colors no longer stay in Matplotlib's global settings. Text added
+  to a figure afterward uses your own settings instead of Barlow
+
+### Fixed
+- A palette without a count, such as `--palette Blues` or `palette=("Blues", None)`,
+  was ignored on binned maps. It now fits the number of classes
+- The CLI rejects a malformed palette count such as `Blues:x`
+- A binned map with a scheme no longer fails when every value is missing
+- The Los Angeles County example is labeled by census tract, not block
+
 ### Planned for v0.4.0 - Convince and scale
 - Metro and non-US example maps
 - Tested SVG and PDF output

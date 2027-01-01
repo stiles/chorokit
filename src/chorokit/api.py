@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field, replace
 from typing import Any, List, Mapping, Optional, Sequence, Tuple, Literal, Union
 
@@ -105,9 +106,10 @@ class LegendConfig:
     show_missing: Union[bool, Literal["auto"]] = "auto"
     missing_label: str = "No data"
     # color palette preference for binned legends
-    # When provided, we discretize to this many colors. If breaks are not provided,
-    # we compute breaks using `scheme` (default to equal intervals) sized to n.
-    # For categorical legends the count may be None to fit the categories.
+    # (name, count). A count of None fits the number of classes or categories.
+    # If breaks are not provided, they are computed using `scheme` (default equal
+    # intervals) with `count` classes, or `k` when the count is None.
+    # Continuous legends use `cmap` instead.
     palette: Optional[Tuple[str, Optional[int]]] = None
     # for categorical: ordered mapping of value to color, or a sequence of values
     # colored from `palette` (default Set2). Omit to use every value in the data.
@@ -134,6 +136,8 @@ class LayoutConfig:
     theme: Theme = field(default_factory=Theme)
 
 
+# theme settings apply while drawing and are then restored
+@matplotlib.rc_context()
 def plot_choropleth(
     gdf: gpd.GeoDataFrame,
     value: str,
@@ -197,6 +201,8 @@ def plot_choropleth(
     )
 
     colormap = matplotlib.colormaps[cmap]
+    if legend.kind == "continuous" and legend.palette is not None:
+        _warn("palette is ignored for continuous legends; use cmap instead")
 
     norm: Union[BoundaryNorm, Normalize, None] = None
     breaks_to_use: Optional[List[float]] = legend.breaks
@@ -224,22 +230,12 @@ def plot_choropleth(
             palette_name, palette_n = legend.palette
 
         if breaks_to_use is None:
-            if legend.scheme or palette_n is not None:
+            if legend.scheme or legend.palette is not None:
                 _require_numeric(values, value)
-            if legend.scheme:
-                k_classes = palette_n or legend.k
                 breaks_to_use = compute_breaks(
                     values,
-                    scheme=legend.scheme,
-                    k=k_classes,
-                    log=legend.log,
-                    round_breaks=legend.round_breaks,
-                )
-            elif palette_n is not None:
-                breaks_to_use = compute_breaks(
-                    values,
-                    scheme="equal",
-                    k=palette_n,
+                    scheme=legend.scheme or "equal",
+                    k=palette_n or legend.k,
                     log=legend.log,
                     round_breaks=legend.round_breaks,
                 )
@@ -259,10 +255,15 @@ def plot_choropleth(
                 )
 
         if palette_n is not None:
-            base_name = palette_name or cmap
-            colormap = discrete_cmap(base_name, palette_n)
-        elif breaks_to_use is not None:
-            colormap = discrete_cmap(colormap, len(breaks_to_use) - 1)
+            colormap = discrete_cmap(palette_name or cmap, palette_n)
+        elif breaks_to_use:
+            colormap = discrete_cmap(palette_name or colormap, len(breaks_to_use) - 1)
+        if breaks_to_use:
+            outside = _outside_breaks_message(
+                values, breaks_to_use, value, log=legend.log and legend.breaks is None
+            )
+            if outside:
+                _warn(outside)
 
     if legend.kind == "binned" and breaks_to_use:
         norm = BoundaryNorm(breaks_to_use, ncolors=colormap.N, clip=False)
@@ -354,6 +355,8 @@ def plot_choropleth(
         pass
 
     if overlays:
+        # the layout was sized to the main layer, so overlays must not widen the view
+        xlim, ylim = ax.get_xlim(), ax.get_ylim()
         for overlay in overlays:
             ogdf = overlay.gdf
             if target_crs is not None and ogdf.crs is not None and ogdf.crs != target_crs:
@@ -361,6 +364,8 @@ def plot_choropleth(
             elif target_crs is not None and ogdf.crs is None:
                 ogdf = ogdf.set_crs(target_crs)
             _draw_overlay(ax, ogdf, overlay)
+        ax.set_xlim(xlim)
+        ax.set_ylim(ylim)
 
     for inset, data in inset_data:
         mx, my, mw, mh = computed.map_rect
@@ -426,6 +431,27 @@ def plot_choropleth(
     _add_layout_text(fig, layout, computed)
 
     return fig, ax
+
+
+def _warn(message: str) -> None:
+    # point at the caller: _warn, plot_choropleth and its rc_context wrapper
+    warnings.warn(message, UserWarning, stacklevel=4)
+
+
+def _outside_breaks_message(
+    values: pd.Series, breaks: Sequence[float], name: str, *, log: bool
+) -> Optional[str]:
+    """Describe values that the legend's classes do not cover, if any."""
+    numbers = pd.to_numeric(values, errors="coerce").dropna()
+    outside = numbers[(numbers < breaks[0]) | (numbers > breaks[-1])]
+    if outside.empty:
+        return None
+    reason = " Log classification skips zero and negative values." if log else ""
+    return (
+        f"{len(outside)} value(s) in column {name!r} fall outside the legend range "
+        f"{breaks[0]:g} to {breaks[-1]:g} (found {outside.min():g} to {outside.max():g}) "
+        f"and are drawn in the nearest end color.{reason}"
+    )
 
 
 def _with_codes(gdf: gpd.GeoDataFrame, value: str, codes: Mapping[Any, int]) -> gpd.GeoDataFrame:

@@ -3,20 +3,22 @@
 from __future__ import annotations
 
 import json
+import warnings
 from pathlib import Path
 
 import geopandas as gpd
+import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
-from matplotlib.colors import to_rgba
+from matplotlib.colors import to_hex, to_rgba
 from shapely.geometry import box
 
 from chorokit import Inset, LayoutConfig, LegendConfig, Overlay, plot_choropleth, plot_us_choropleth
 from chorokit.classify import compute_breaks, generate_interval_labels, resolve_categories, round_computed_breaks
 from chorokit.layout import text_width, wrap_text
-from chorokit.palettes import ALL_PALETTES
+from chorokit.palettes import ALL_PALETTES, get_palette_colors
 from chorokit.style import Theme
 
 # exported from palettable 3.x
@@ -137,6 +139,77 @@ def test_labels_state_the_exact_map_breaks(scheme, options):
 def _parse(text):
     scale = {"k": 1e3, "M": 1e6}.get(text[-1], 1)
     return float(text.rstrip("kM%").replace(",", "")) * scale
+
+
+def _hex(ax):
+    return [to_hex(c) for c in ax.collections[0].get_facecolors()]
+
+
+@pytest.mark.parametrize("options", [dict(scheme="quantiles", k=3), dict(k=3), dict(breaks=[1, 2, 3, 4])])
+def test_palette_without_count_fits_the_classes(zones, options):
+    _, ax = plot_choropleth(zones, "v", legend=LegendConfig(palette=("Blues", None), **options))
+    assert set(_hex(ax)) == set(get_palette_colors("Blues", 3))
+
+
+def test_palette_count_without_name_uses_cmap(zones):
+    _, ax = plot_choropleth(zones, "v", cmap="Blues", legend=LegendConfig(palette=(None, 4)))
+    assert _hex(ax) == get_palette_colors("Blues", 4)
+
+
+def test_palette_on_continuous_legend_warns(zones):
+    with pytest.warns(UserWarning, match="use cmap"):
+        plot_choropleth(zones, "v", legend=LegendConfig(kind="continuous", vmin=0, vmax=5, palette=("Blues", 5)))
+
+
+def test_values_outside_breaks_warn_at_the_caller(zones):
+    zones["v"] = [-50.0, 5.0, 999.0, np.nan]
+    with pytest.warns(UserWarning, match=r"2 value\(s\) in column 'v'.*0 to 20 \(found -50 to 999\)") as caught:
+        plot_choropleth(zones, "v", legend=LegendConfig(breaks=[0, 10, 20]))
+    assert caught[0].filename == __file__
+
+
+def test_log_scheme_warns_about_zero_and_negative_values(zones):
+    zones["v"] = [-5.0, 0.0, 10.0, 1000.0]
+    with pytest.warns(UserWarning, match=r"2 value\(s\).*Log classification"):
+        plot_choropleth(zones, "v", legend=LegendConfig(scheme="equal", k=2, log=True))
+
+
+@pytest.mark.parametrize("breaks", [[1, 2, 4], None])
+def test_covered_values_do_not_warn(zones, breaks):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        plot_choropleth(zones, "v", legend=LegendConfig(breaks=breaks, scheme="quantiles"))
+
+
+def test_all_missing_values_with_scheme_render(zones):
+    zones["v"] = np.nan
+    fig, _ = plot_choropleth(zones, "v", legend=LegendConfig(scheme="quantiles"))
+    fig.canvas.draw()
+
+
+@pytest.mark.parametrize("location", ["top", "bottom"])
+def test_figure_text_and_legend_content(zones, location):
+    legend = LegendConfig(breaks=[0, 2, 5], title="Rate", location=location)
+    fig, ax = plot_choropleth(zones, "v", legend=legend, title="T", subtitle="Sub", source="Src", credit="Cr")
+    assert _all_text(fig) == ["T", "Sub", "Src", "Cr"]
+    bar = fig.axes[1]
+    assert bar.get_title() == "Rate"
+    assert _tick_labels(fig) == ["0–2", "2–5"]
+    assert (bar.get_position().y0 > ax.get_position().y1) == (location == "top")
+
+
+def test_global_matplotlib_settings_are_restored(zones):
+    with matplotlib.rc_context({"font.family": ["monospace"], "text.color": "red"}):
+        before = matplotlib.rcParams.copy()
+        fig, _ = plot_choropleth(zones, "v", title="T")
+        assert matplotlib.rcParams == before
+    assert fig.texts[0].get_fontfamily() == ["Barlow"]
+
+
+def test_overlay_does_not_widen_the_view(zones):
+    wide = gpd.GeoDataFrame(geometry=[box(-1e6, -1e6, 2e6, 2e6)], crs=zones.crs)
+    _, ax = plot_choropleth(zones, "v", overlays=[Overlay(wide)])
+    assert ax.get_xlim() == (0, 4e5) and ax.get_ylim() == (0, 2e5)
 
 
 # layout reuse
@@ -304,3 +377,29 @@ def test_cli_categories(zones, tmp_path, monkeypatch, column, categories, expect
     main()
     assert output.stat().st_size > 1000
     assert _all_text(plt.gcf()) == expected
+
+
+@pytest.mark.parametrize("palette, colors", [("Blues", 3), ("Blues:4", 4)])
+def test_cli_palette(zones, tmp_path, monkeypatch, palette, colors):
+    from chorokit.cli import main
+
+    source = tmp_path / "zones.gpkg"
+    zones.to_file(source)
+    monkeypatch.setattr("sys.argv", [
+        "chorokit", str(source), "v", "--palette", palette, "--scheme", "equal", "-k", "3", "-o", str(tmp_path / "o.png"),
+    ])
+    main()
+    assert set(_hex(plt.gcf().axes[0])) == set(get_palette_colors("Blues", colors))
+
+
+@pytest.mark.parametrize("palette", ["Blues:x", "Blues:", "Blues:0", ":5"])
+def test_cli_rejects_malformed_palette(zones, tmp_path, monkeypatch, capsys, palette):
+    from chorokit.cli import main
+
+    source = tmp_path / "zones.gpkg"
+    zones.to_file(source)
+    monkeypatch.setattr("sys.argv", ["chorokit", str(source), "v", "--palette", palette])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert "--palette must be" in capsys.readouterr().err
