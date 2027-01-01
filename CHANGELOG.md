@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned for v0.4.0 - Convince and scale
+- Metro and non-US example maps
+- Tested SVG and PDF output
+- Gallery-driven docs site, ColorBrewer guide, CLI tutorials
+- Smarter classification defaults and palette `k` guardrails
+- More named projections as examples need them
+- Layout presets distilled from the example gallery
+
+---
+
+## [0.3.1] - 2027-01-01
+
 ### Changed
 - A warning reports values outside the legend breaks, including zero and negative
   values with `log=True`. They still take the nearest end color
@@ -21,14 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The CLI rejects a malformed palette count such as `Blues:x`
 - A binned map with a scheme no longer fails when every value is missing
 - The Los Angeles County example is labeled by census tract, not block
-
-### Planned for v0.4.0 - Convince and scale
-- Metro and non-US example maps
-- Tested SVG and PDF output
-- Gallery-driven docs site, ColorBrewer guide, CLI tutorials
-- Smarter classification defaults and palette `k` guardrails
-- More named projections as examples need them
-- Layout presets distilled from the example gallery
 
 ---
 
